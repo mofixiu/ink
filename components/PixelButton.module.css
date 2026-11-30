@@ -1,0 +1,94 @@
+/* btn-yellow.png is pixel art at 8px a pixel: 2 pixels of outline and highlight on the top and
+   left, 2 of shadow and outline on the right, 3 of shadow, deep shadow and outline underneath.
+   --unit is how big one of those pixels is drawn. */
+.button {
+    --unit: 6px;
+    align-items: center;
+    background: none;
+    border-image-repeat: stretch;
+    border-image-slice: 16 16 24 fill;
+    border-image-source: url("/ui/btn-yellow.png");
+    border-image-width: calc(var(--unit) * 2) calc(var(--unit) * 2) calc(var(--unit) * 3);
+    border-style: solid;
+    border-width: calc(var(--unit) * 2) calc(var(--unit) * 2) calc(var(--unit) * 3);
+    color: var(--ink-black);
+    cursor: pointer;
+    display: inline-flex;
+    font-family: inherit;
+    image-rendering: pixelated;
+    justify-content: center;
+    line-height: 1;
+    position: relative;
+    text-decoration: none;
+    text-transform: uppercase;
+    transition: transform 120ms steps(2, end), filter 120ms;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    white-space: nowrap;
+}
+
+.label {
+    display: block;
+    /* Silkscreen sits a little high in its box */
+    transform: translateY(0.06em);
+}
+
+.button:hover {
+    filter: brightness(1.06);
+    transform: translateY(calc(var(--unit) * -0.5));
+}
+
+/* pressed: the button drops by one pixel, like a key going down */
+.button:active,
+.button[aria-pressed="true"] {
+    filter: brightness(0.94);
+    transform: translateY(var(--unit));
+}
+
+.button:focus-visible {
+    outline: 3px solid var(--ink-white);
+    outline-offset: 5px;
+}
+
+.button:disabled,
+.button[aria-disabled="true"] {
+    cursor: not-allowed;
+    filter: grayscale(0.6) brightness(0.8);
+    transform: none;
+}
+
+/* START on Home: 410×113 on the 1440 frame, 48px type */
+.lg {
+    font-size: 48px;
+    height: 113px;
+    min-width: 410px;
+    padding: 0 36px;
+}
+
+.md {
+    font-size: 24px;
+    height: 64px;
+    padding: 0 24px;
+}
+
+.sm {
+    --unit: 4px;
+    font-size: 16px;
+    height: 44px;
+    padding: 0 14px;
+}
+
+@media (max-width: 760px) {
+    .lg {
+        --unit: 4px;
+        font-size: 32px;
+        height: 80px;
+        min-width: min(300px, 80vw);
+    }
+
+    .md {
+        --unit: 4px;
+        font-size: 18px;
+        height: 52px;
+    }
+}

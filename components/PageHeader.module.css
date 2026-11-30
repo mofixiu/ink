@@ -1,0 +1,61 @@
+/* On the 1512 Music frame: logo 148×44 at (40, 34), title 32px centred, a white line at y 97. */
+.header {
+    align-items: center;
+    border-bottom: 1px solid var(--ink-white);
+    display: grid;
+    gap: 16px;
+    grid-template-columns: 1fr auto 1fr;
+    height: var(--header-height);
+    padding: 12px var(--gutter) 0;
+    position: relative;
+    z-index: 2;
+}
+
+.home {
+    display: block;
+    justify-self: start;
+    transition: filter 120ms, transform 120ms steps(2, end);
+    width: 148px;
+}
+
+.home img {
+    height: auto;
+    width: 100%;
+}
+
+.home:hover {
+    filter: brightness(1.2);
+    transform: translateY(-2px);
+}
+
+.title {
+    font-size: 32px;
+    font-weight: 400;
+    letter-spacing: 0.02em;
+    line-height: 26px;
+    text-align: center;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.end {
+    align-items: center;
+    display: flex;
+    gap: 12px;
+    justify-content: flex-end;
+}
+
+@media (max-width: 760px) {
+    .header {
+        padding-top: 6px;
+    }
+
+    .home {
+        width: 92px;
+    }
+
+    .title {
+        font-size: 18px;
+        line-height: 1;
+    }
+}
