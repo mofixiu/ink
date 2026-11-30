@@ -1,0 +1,176 @@
+{
+  "artist": {
+    "name": "LEM.",
+    "apple": "https://music.apple.com/artist/1812887866",
+    "spotify": "https://open.spotify.com/artist/3e3wcUjLFzgaVGwLtCwK8j"
+  },
+  "releases": [
+    {
+      "slug": "fantasy",
+      "title": "fantasy (خواب):",
+      "kind": "Single",
+      "artist": "LEM.",
+      "year": 2025,
+      "released": "2025-11-15",
+      "label": "Tortured Poets Department",
+      "genre": "Afro-Beat",
+      "cover": "/covers/fantasy.png",
+      "accent": "#ffccaa",
+      "play": 0,
+      "tracks": [
+        {
+          "title": "fantasy (خواب):",
+          "artists": "LEM.",
+          "seconds": 117,
+          "explicit": false,
+          "preview": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/8c/d1/16/8cd11601-3de4-e4e9-76a6-3890fdfba006/mzaf_10447655368573277266.plus.aac.p.m4a",
+          "apple": "https://music.apple.com/ng/album/fantasy-%D8%AE%D9%88%D8%A7%D8%A8/1854070332?i=1854070334"
+        }
+      ],
+      "links": {
+        "apple": "https://music.apple.com/ng/album/fantasy-%D8%AE%D9%88%D8%A7%D8%A8-single/1854070332",
+        "spotify": "https://open.spotify.com/album/2MZax24voutpIFjJVHP23n"
+      }
+    },
+    {
+      "slug": "tupac-234",
+      "title": "Tupac (+234)",
+      "kind": "Single",
+      "artist": "LEM. & PRO.",
+      "year": 2026,
+      "released": "2026-06-03",
+      "label": "THE DEPARTMENT",
+      "genre": "Afro-Pop",
+      "cover": "/covers/tupac-234.png",
+      "accent": "#008751",
+      "play": 0,
+      "tracks": [
+        {
+          "title": "Run!",
+          "artists": "LEM. & PRO.",
+          "seconds": 168,
+          "explicit": false,
+          "preview": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/bf/2b/20/bf2b20bd-a048-0e1a-1d6b-939d2ea5296c/mzaf_13934742202359088897.plus.aac.p.m4a",
+          "apple": "https://music.apple.com/ng/album/run/6773024367?i=6773024368"
+        },
+        {
+          "title": "Tobago (ترینیداد)",
+          "artists": "LEM., PRO., Mutay & Jessé",
+          "seconds": 165,
+          "explicit": false,
+          "preview": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/63/53/5c/63535c5c-d6f9-4b1a-d76b-8a36cf3e973e/mzaf_5406535365676168424.plus.aac.p.m4a",
+          "apple": "https://music.apple.com/ng/album/tobago-%D8%AA%D8%B1%DB%8C%D9%86%DB%8C%D8%AF%D8%A7%D8%AF/6773024367?i=6773024370"
+        }
+      ],
+      "links": {
+        "apple": "https://music.apple.com/ng/album/tupac-234-single/6773024367",
+        "spotify": "https://open.spotify.com/album/0XzA7tcmmdcVtsUS6R8hPI"
+      }
+    },
+    {
+      "slug": "you",
+      "title": "you:",
+      "kind": "Single",
+      "artist": "LEM.",
+      "year": 2025,
+      "released": "2025-11-14",
+      "label": "Tortured Poets Department",
+      "genre": "Afro-Beat",
+      "cover": "/covers/you.png",
+      "accent": "#ffd93b",
+      "play": 0,
+      "tracks": [
+        {
+          "title": "you:",
+          "artists": "LEM.",
+          "seconds": 149,
+          "explicit": false,
+          "preview": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/3c/ba/1d/3cba1dcf-88c5-d0f5-acff-035f8e03c716/mzaf_281586323903916063.plus.aac.p.m4a",
+          "apple": "https://music.apple.com/ng/album/you/1853802099?i=1853802100"
+        }
+      ],
+      "links": {
+        "apple": "https://music.apple.com/ng/album/you-single/1853802099",
+        "spotify": "https://open.spotify.com/album/13VyO0xAl0A0ctDpKGCnyJ"
+      }
+    },
+    {
+      "slug": "act-1",
+      "title": "Act: 1 [Œ]",
+      "kind": "EP",
+      "artist": "LEM.",
+      "year": 2026,
+      "released": "2026-02-25",
+      "label": "LEM.[œ]",
+      "genre": "Afrobeats",
+      "cover": "/covers/act-1.png",
+      "accent": "#ffd93b",
+      "play": 2,
+      "tracks": [
+        {
+          "title": "To: Asabi",
+          "artists": "LEM.",
+          "seconds": 136,
+          "explicit": false,
+          "preview": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/a3/de/c6/a3dec628-7d61-1a43-4125-5646fd85e634/mzaf_10284008421288123669.plus.aac.p.m4a",
+          "apple": "https://music.apple.com/ng/album/to-asabi/1874359628?i=1874359629"
+        },
+        {
+          "title": "Victoria High-Way",
+          "artists": "LEM., samsxn & Loxee",
+          "seconds": 148,
+          "explicit": true,
+          "preview": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/62/34/f9/6234f912-f8f3-5027-a1d9-0f8b8743acf4/mzaf_4159624223886849007.plus.aac.p.m4a",
+          "apple": "https://music.apple.com/ng/album/victoria-high-way/1874359628?i=1874359630"
+        },
+        {
+          "title": "Blow!",
+          "artists": "LEM. & PRO.",
+          "seconds": 142,
+          "explicit": true,
+          "preview": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/81/0e/7b/810e7b39-b9c7-2a62-a6c1-e738a068210c/mzaf_6563131652996240025.plus.aac.p.m4a",
+          "apple": "https://music.apple.com/ng/album/blow/1874359628?i=1874359632"
+        },
+        {
+          "title": "Dapa-Da",
+          "artists": "LEM.",
+          "seconds": 113,
+          "explicit": true,
+          "preview": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/42/8a/a3/428aa307-02a8-7bad-b478-5837f874bb01/mzaf_8824350253858431778.plus.aac.p.m4a",
+          "apple": "https://music.apple.com/ng/album/dapa-da/1874359628?i=1874359633"
+        }
+      ],
+      "links": {
+        "apple": "https://music.apple.com/ng/album/act-1-%C5%93-ep/1874359628",
+        "spotify": "https://open.spotify.com/album/7dBCpN3sfbsX2mZcPAWO4H"
+      }
+    },
+    {
+      "slug": "2-35",
+      "title": "2-35.",
+      "kind": "Single",
+      "artist": "LEM.",
+      "year": 2025,
+      "released": "2025-11-28",
+      "label": "Tortured Poets Department",
+      "genre": "Afro-Beat",
+      "cover": "/covers/2-35.png",
+      "accent": "#ffd93b",
+      "play": 0,
+      "tracks": [
+        {
+          "title": "2-35.",
+          "artists": "LEM.",
+          "seconds": 153,
+          "explicit": false,
+          "preview": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/d5/1d/03/d51d0392-f3cd-142d-6ed4-5fa4854eaded/mzaf_7685261785456272436.plus.aac.p.m4a",
+          "apple": "https://music.apple.com/ng/album/2-35/1856492592?i=1856492594"
+        }
+      ],
+      "links": {
+        "apple": "https://music.apple.com/ng/album/2-35-single/1856492592",
+        "spotify": "https://open.spotify.com/album/0zCJ5XzqJJcy5MIBG997Ha"
+      }
+    }
+  ]
+}

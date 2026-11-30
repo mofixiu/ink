@@ -1,0 +1,107 @@
+/* INK: the shared look. Colours come from the Figma (page 4): the yellow pixel buttons, the
+   record player's greys, the starfield, and the PICO-8 paper the covers are printed on. */
+:root {
+    --ink-black: #000000;
+    --ink-white: #ffffff;
+    --ink-paper: #fff1e8;
+
+    /* the yellow pixel button, outside in */
+    --ink-outline: #181410;
+    --ink-yellow-light: #fff1a0;
+    --ink-yellow: #ffd93b;
+    --ink-yellow-dark: #dea418;
+    --ink-yellow-deep: #aa700a;
+
+    /* the record player */
+    --ink-grey-light: #d6d6d6;
+    --ink-grey: #a8a8a8;
+    --ink-grey-mid: #707074;
+    --ink-grey-dark: #48484e;
+
+    /* the stars */
+    --ink-star-lilac: #b9c6ff;
+    --ink-star-blue: #7fa8ff;
+
+    /* layout */
+    --gutter: 40px;
+    --header-height: 98px;
+
+    color-scheme: dark;
+}
+
+@media (max-width: 760px) {
+    :root {
+        --gutter: 16px;
+        --header-height: 64px;
+    }
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+html {
+    background: var(--ink-black);
+    color: var(--ink-white);
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
+body {
+    min-height: 100dvh;
+    font-family: var(--font-pixel), ui-monospace, monospace;
+    line-height: 1.3;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+}
+
+a {
+    color: inherit;
+}
+
+button {
+    font: inherit;
+    color: inherit;
+}
+
+img {
+    display: block;
+    max-width: 100%;
+}
+
+::selection {
+    background: var(--ink-yellow);
+    color: var(--ink-black);
+}
+
+:focus-visible {
+    outline: 3px solid var(--ink-yellow);
+    outline-offset: 4px;
+}
+
+/* For words a screen reader needs and the screen doesn't. */
+.visually-hidden {
+    border: 0;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    white-space: nowrap;
+    width: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+    }
+}

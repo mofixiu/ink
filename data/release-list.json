@@ -1,0 +1,14 @@
+{
+  "artist": {
+    "name": "LEM.",
+    "apple": 1812887866,
+    "spotify": "3e3wcUjLFzgaVGwLtCwK8j"
+  },
+  "releases": [
+    { "slug": "fantasy", "apple": 1854070332, "spotify": "2MZax24voutpIFjJVHP23n" },
+    { "slug": "tupac-234", "apple": 6773024367, "spotify": "0XzA7tcmmdcVtsUS6R8hPI", "play": "Run!" },
+    { "slug": "you", "apple": 1853802099, "spotify": "13VyO0xAl0A0ctDpKGCnyJ" },
+    { "slug": "act-1", "apple": 1874359628, "spotify": "7dBCpN3sfbsX2mZcPAWO4H", "play": "Blow!" },
+    { "slug": "2-35", "apple": 1856492592, "spotify": "0zCJ5XzqJJcy5MIBG997Ha" }
+  ]
+}

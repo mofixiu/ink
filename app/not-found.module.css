@@ -1,0 +1,28 @@
+.page {
+    align-content: center;
+    display: grid;
+    gap: 20px;
+    justify-items: center;
+    min-height: 100dvh;
+    padding: var(--gutter);
+    text-align: center;
+}
+
+.logo {
+    height: auto;
+    margin-bottom: 12px;
+    width: min(296px, 70vw);
+}
+
+.title {
+    font-size: clamp(20px, 3vw, 32px);
+    font-weight: 400;
+    text-transform: uppercase;
+}
+
+.note {
+    color: var(--ink-star-lilac);
+    font-size: 16px;
+    margin-bottom: 16px;
+    text-transform: uppercase;
+}
