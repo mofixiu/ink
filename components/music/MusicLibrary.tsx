@@ -82,6 +82,7 @@ export default function MusicLibrary({ releases }: { releases: Release[] }) {
   const onSceneDeckTap = useEffectEvent(() => toggleDeck());
   const onSceneCarry = useEffectEvent((carrying: boolean, over: boolean) => setCarry({ carrying, over }));
   const onSceneReady = useEffectEvent(() => setView("3d"));
+  const onSceneLost = useEffectEvent(() => setView("flat"));
   const sceneState = useEffectEvent((): SceneState => ({ pulled, deck, spinning }));
 
   useEffect(() => {
@@ -105,6 +106,7 @@ export default function MusicLibrary({ releases }: { releases: Release[] }) {
             deckTap: onSceneDeckTap,
             carry: onSceneCarry,
             ready: onSceneReady,
+            lost: onSceneLost,
           },
           sceneState(),
         );
@@ -118,6 +120,8 @@ export default function MusicLibrary({ releases }: { releases: Release[] }) {
       scene?.dispose();
       sceneRef.current = null;
       setView("flat");
+      // leaving mid-drag mustn't leave the card faded and untappable when you come back
+      setCarry({ carrying: false, over: false });
     };
   }, [releases]);
 
@@ -208,7 +212,10 @@ export default function MusicLibrary({ releases }: { releases: Release[] }) {
               onClick={() => setPulled(index)}
               onPointerMove={(event) => onSlotMove(index, event)}
               onPointerLeave={() => sceneRef.current?.unhover(index)}
-              onFocus={() => sceneRef.current?.hover(index, 0, 0)}
+              // lift the record for keyboard focus only: a tap focuses too, and would leave it raised
+              onFocus={(event) => {
+                if (event.currentTarget.matches(":focus-visible")) sceneRef.current?.hover(index, 0, 0);
+              }}
               onBlur={() => sceneRef.current?.unhover(index)}
             >
               <Image src={release.cover} alt="" width={279} height={279} unoptimized loading="eager" draggable={false} />
@@ -261,26 +268,29 @@ export default function MusicLibrary({ releases }: { releases: Release[] }) {
       {record && pulled !== null && (
         <>
           <section className={styles.card} aria-labelledby="record-title" style={{ "--accent": record.accent } as CSSProperties}>
-            <p className={styles.kind}>
-              {record.kind} · {record.year}
-            </p>
-            <h2 id="record-title" ref={titleRef} tabIndex={-1} className={styles.title}>
-              {record.title}
-            </h2>
-            <p className={styles.artist}>{record.artist}</p>
+            {/* stays put at the top of the card while the tracklist scrolls under it */}
+            <div className={styles.cardHead}>
+              <p className={styles.kind}>
+                {record.kind} · {record.year}
+              </p>
+              <h2 id="record-title" ref={titleRef} tabIndex={-1} className={styles.title}>
+                {record.title}
+              </h2>
+              <p className={styles.artist}>{record.artist}</p>
 
-            <div className={styles.controls}>
-              <PixelButton size="sm" onClick={togglePlay} aria-pressed={thisOnDeck && player.playing}>
-                {thisOnDeck && player.playing ? "Pause" : "Play"}
-              </PixelButton>
-              <div className={styles.progress} aria-hidden="true">
-                <span style={{ "--done": progress } as CSSProperties} />
+              <div className={styles.controls}>
+                <PixelButton size="sm" onClick={togglePlay} aria-pressed={thisOnDeck && player.playing}>
+                  {thisOnDeck && player.playing ? "Pause" : "Play"}
+                </PixelButton>
+                <div className={styles.progress} aria-hidden="true">
+                  <span style={{ "--done": progress } as CSSProperties} />
+                </div>
+                <span className={styles.time}>{thisOnDeck ? `${clock(player.time)} / ${clock(player.duration)}` : "0:30"}</span>
               </div>
-              <span className={styles.time}>{thisOnDeck ? `${clock(player.time)} / ${clock(player.duration)}` : "0:30"}</span>
+              {thisOnDeck && player.failed && (
+                <p className={styles.stuck}>This preview won&rsquo;t play here. The full song is on Spotify.</p>
+              )}
             </div>
-            {thisOnDeck && player.failed && (
-              <p className={styles.stuck}>This preview won&rsquo;t play here. The full song is on Spotify.</p>
-            )}
 
             <ol className={styles.tracks} aria-label="Tracks">
               {record.tracks.map((song, i) => (

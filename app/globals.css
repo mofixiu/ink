@@ -36,6 +36,14 @@
     }
 }
 
+/* phones on their side and other short windows */
+@media (max-height: 500px) {
+    :root {
+        --gutter: 16px;
+        --header-height: 56px;
+    }
+}
+
 *,
 *::before,
 *::after {

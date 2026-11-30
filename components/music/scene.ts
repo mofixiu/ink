@@ -34,6 +34,8 @@ export type SceneHooks = {
   deckTap(): void;
   /** every cover is in: the flat ones underneath can go */
   ready(): void;
+  /** the browser took the 3D away (e.g. a phone backgrounding the tab): show the flat covers */
+  lost(): void;
 };
 
 export type SceneElements = {
@@ -53,6 +55,8 @@ const DEPTH = 0.022;
 const CORNER = 5 / 279; // the Figma covers' 5px corners at 279px
 const DISC_R = 0.47;
 const PEEK_PULLED = 0.5;
+// on phones the turntable sits right beside the record, so less of the disc shows
+const PEEK_COMPACT = 0.3;
 const PEEK_HOVER = 0.11;
 // Where the platter is on record-player.png (512×384), and the record's radius on it.
 const PLATTER = { x: 196 / 512, y: 204 / 384, r: 117 / 512 };
@@ -212,6 +216,22 @@ function backTexture(release: Release, font: string) {
   return t;
 }
 
+// For a cover that won't load: the cover's accent colour with the title set in the pixel font, so
+// the record still has a face and still lines up with its button.
+function fallbackCover(release: Release, font: string) {
+  const N = 560;
+  const { c, g } = canvas2d(N, N);
+  g.fillStyle = release.accent;
+  g.fillRect(0, 0, N, N);
+  g.fillStyle = "#000000";
+  g.textBaseline = "top";
+  g.font = `400 40px ${font}`;
+  g.fillText(release.title.toUpperCase(), 40, 48, N - 80);
+  g.font = `400 22px ${font}`;
+  g.fillText(release.artist.toUpperCase(), 40, 112, N - 80);
+  return pixelTexture(c);
+}
+
 // The cover, drawn through a shader that can show it as coarse pixels: it "boots up" from big
 // cells to the real thing when the page opens and when a record is pulled out.
 function coverMaterial() {
@@ -314,7 +334,10 @@ export class LibraryScene {
   private last = performance.now();
   private loadedCount = 0;
   private readyFired = false;
-  private down: { x: number; y: number; onPulled: boolean; target: number | null; touch: boolean } | null = null;
+  // the one pointer being followed; a second finger is ignored until it lets go
+  private down: { id: number; x: number; y: number; onPulled: boolean; target: number | null; touch: boolean } | null = null;
+  private readonly sized = new ResizeObserver(() => this.resize());
+  private compact = false;
   private carrying = false;
   private overDeck = false;
   private readonly carryAt = new THREE.Vector3();
@@ -396,7 +419,18 @@ export class LibraryScene {
           this.loaded();
         },
         undefined,
-        () => this.loaded(),
+        () => {
+          if (this.disposed) return;
+          const texture = fallbackCover(release, font);
+          this.textures.push(texture);
+          record.faceMat.map = texture;
+          record.faceMat.color.set(0xffffff);
+          record.faceMat.needsUpdate = true;
+          record.loaded = true;
+          record.reveal = 1;
+          this.dirty = true;
+          this.loaded();
+        },
       );
       // until the cover's in, the label is the accent colour
       const plain = vinylTexture(null, release.accent);
@@ -405,11 +439,16 @@ export class LibraryScene {
     });
 
     this.resize();
-    window.addEventListener("resize", this.resize);
+    // the canvas's own size, not the window's: a scrollbar coming or going changes it without a
+    // resize event
+    this.sized.observe(el.canvas);
     el.stage.addEventListener("pointerdown", this.onDown);
     el.stage.addEventListener("pointermove", this.onMove);
     el.stage.addEventListener("pointerup", this.onUp);
     el.stage.addEventListener("pointercancel", this.onCancel);
+    el.stage.addEventListener("touchend", this.onTouchEnd, { passive: false });
+    el.canvas.addEventListener("webglcontextlost", this.onLost);
+    el.canvas.addEventListener("webglcontextrestored", this.onRestored);
     this.renderer.setAnimationLoop(this.frame);
   }
 
@@ -439,11 +478,14 @@ export class LibraryScene {
   dispose() {
     this.disposed = true;
     this.renderer.setAnimationLoop(null);
-    window.removeEventListener("resize", this.resize);
+    this.sized.disconnect();
     this.el.stage.removeEventListener("pointerdown", this.onDown);
     this.el.stage.removeEventListener("pointermove", this.onMove);
     this.el.stage.removeEventListener("pointerup", this.onUp);
     this.el.stage.removeEventListener("pointercancel", this.onCancel);
+    this.el.stage.removeEventListener("touchend", this.onTouchEnd);
+    this.el.canvas.removeEventListener("webglcontextlost", this.onLost);
+    this.el.canvas.removeEventListener("webglcontextrestored", this.onRestored);
     for (const record of this.records) {
       record.faceMat.dispose();
       record.edgeMat.dispose();
@@ -456,6 +498,22 @@ export class LibraryScene {
     this.renderer.dispose();
   }
 
+  // After a tap here, Android Chrome would send a click to whatever is under the finger once the
+  // stage has stepped aside (a put-back hides it), pulling out another record or pressing Eject.
+  private readonly onTouchEnd = (event: TouchEvent) => {
+    if (event.cancelable) event.preventDefault();
+  };
+
+  private readonly onLost = (event: Event) => {
+    event.preventDefault(); // ask for it back
+    this.hooks.lost();
+  };
+
+  private readonly onRestored = () => {
+    this.dirty = true;
+    this.hooks.ready();
+  };
+
   private loaded() {
     this.loadedCount++;
     if (!this.readyFired && this.loadedCount >= this.records.length) {
@@ -466,8 +524,10 @@ export class LibraryScene {
 
   private readonly resize = () => {
     this.dirty = true;
-    this.width = Math.max(1, window.innerWidth);
-    this.height = Math.max(1, window.innerHeight);
+    this.width = Math.max(1, this.el.canvas.clientWidth || window.innerWidth);
+    this.height = Math.max(1, this.el.canvas.clientHeight || window.innerHeight);
+    // the same test as the page's phone and short-landscape layouts
+    this.compact = this.width / this.height <= 0.9 || this.width <= 760 || this.height <= 500;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(this.width, this.height, false);
     this.camera.aspect = this.width / this.height;
@@ -518,7 +578,8 @@ export class LibraryScene {
     const r = this.el.spot.getBoundingClientRect();
     const size = Math.min(r.width, r.height);
     const pad = touch ? 28 : 4;
-    return x > r.left - pad && x < r.left + size * (1 + DISC_R) + pad && y > r.top - pad && y < r.top + size + pad;
+    const peek = this.compact ? PEEK_COMPACT : PEEK_PULLED;
+    return x > r.left - pad && x < r.left + size * (0.5 + peek + DISC_R) + pad && y > r.top - pad && y < r.top + size + pad;
   }
 
   /** A record's disc on screen: its centre and radius in CSS px. */
@@ -546,11 +607,12 @@ export class LibraryScene {
   private readonly onDown = (event: PointerEvent) => {
     const { pulled } = this.state;
     if (pulled === null || (event.pointerType === "mouse" && event.button !== 0)) return;
+    if (this.down) return; // a second finger while one is already down
     const touch = event.pointerType !== "mouse";
     const hit = this.pick(event.clientX, event.clientY);
     // near the record that's out counts as on it, so a thumb doesn't pull out the one behind
     const onPulled = hit === pulled || this.nearPulled(event.clientX, event.clientY, touch);
-    this.down = { x: event.clientX, y: event.clientY, onPulled, target: onPulled ? pulled : hit, touch };
+    this.down = { id: event.pointerId, x: event.clientX, y: event.clientY, onPulled, target: onPulled ? pulled : hit, touch };
     this.lastMove = { x: event.clientX, y: event.clientY, t: performance.now() };
     try {
       this.el.stage.setPointerCapture(event.pointerId);
@@ -562,6 +624,7 @@ export class LibraryScene {
   private readonly onMove = (event: PointerEvent) => {
     const { pulled, deck } = this.state;
     const down = this.down;
+    if (down && event.pointerId !== down.id) return;
     if (!down) {
       // hovering while a record is out: the cursor says what a press would do
       if (pulled === null || event.pointerType !== "mouse") return;
@@ -574,9 +637,10 @@ export class LibraryScene {
     if (!this.carrying && down.onPulled && pulled !== null && deck !== pulled && moved > (down.touch ? 4 : 6)) {
       this.carrying = true;
       this.el.stage.style.cursor = "grabbing";
-      // pick the disc up where it is, so it doesn't jump to the pointer
+      // pick the disc up where it is, so it doesn't jump to the pointer: measured from where the
+      // press began, since a fast drag can be far from there by its first move event
       const disc = this.discOnScreen(pulled);
-      this.grab.set(disc.x - event.clientX, disc.y - event.clientY);
+      this.grab.set(disc.x - down.x, disc.y - down.y);
       this.carryVel.set(0, 0);
       this.hooks.carry(true, false);
     }
@@ -605,6 +669,7 @@ export class LibraryScene {
 
   private readonly onUp = (event: PointerEvent) => {
     const down = this.down;
+    if (!down || event.pointerId !== down.id) return;
     this.down = null;
     try {
       this.el.stage.releasePointerCapture(event.pointerId);
@@ -630,7 +695,18 @@ export class LibraryScene {
       this.endCarry(drop);
       return;
     }
-    if (!down || Math.hypot(event.clientX - down.x, event.clientY - down.y) > 10) return;
+    if (Math.hypot(event.clientX - down.x, event.clientY - down.y) > 10) return;
+    // Buttons on the turntable's tile (Eject) sit under this layer: a tap on one presses it.
+    const artButton = this.el.deckArt.closest("button");
+    const tile = this.el.deckArt.closest("[data-state]");
+    const pressed = document
+      .elementsFromPoint(event.clientX, event.clientY)
+      .map((el) => el.closest("button"))
+      .find((button) => button && button !== artButton && tile?.contains(button));
+    if (pressed) {
+      pressed.click();
+      return;
+    }
     // a tap on the turntable plays the record that's out (or pauses it if it's already on)
     const art = this.el.deckArt.getBoundingClientRect();
     const pad = down.touch ? 20 : 12;
@@ -644,7 +720,8 @@ export class LibraryScene {
     else if (down.target !== this.state.pulled) this.hooks.pull(down.target);
   };
 
-  private readonly onCancel = () => {
+  private readonly onCancel = (event: PointerEvent) => {
+    if (!this.down || event.pointerId !== this.down.id) return;
     this.down = null;
     if (this.carrying) this.endCarry(false);
   };
@@ -670,8 +747,7 @@ export class LibraryScene {
     const spot = this.boxOf(this.el.spot);
     const spotSize = Math.max(40, Math.min(spot.w, spot.h));
     const platter = this.platter();
-    // the same test as the page's phone layout: (max-width: 760px), (max-aspect-ratio: 9/10)
-    const narrow = this.width <= 760 || this.width / this.height <= 0.9;
+    const { compact } = this;
 
     for (const record of this.records) {
       const { index } = record;
@@ -693,7 +769,7 @@ export class LibraryScene {
       record.dim = THREE.MathUtils.damp(record.dim, pulled !== null && !isPulled ? 1 : 0, 8, dt);
       // on a phone there's no room for the rest of the shelf round the one that's out: it fades
       // away, leaving the record, the turntable under it, and the card
-      record.fade = THREE.MathUtils.damp(record.fade, narrow && pulled !== null && !isPulled ? 1 : 0, 10, dt);
+      record.fade = THREE.MathUtils.damp(record.fade, compact && pulled !== null && !isPulled ? 1 : 0, 10, dt);
 
       const x = home.x + (spot.x - home.x) * k;
       const y = home.y + (spot.y - home.y) * k;
@@ -733,7 +809,7 @@ export class LibraryScene {
         record.blend = 0;
         record.mode = mode;
       }
-      const peekTarget = mode !== "sleeve" ? 0 : isPulled && record.flight > 0.85 ? PEEK_PULLED : hovering ? PEEK_HOVER : 0;
+      const peekTarget = mode !== "sleeve" ? 0 : isPulled && record.flight > 0.85 ? (compact ? PEEK_COMPACT : PEEK_PULLED) : hovering ? PEEK_HOVER : 0;
       record.peek = THREE.MathUtils.damp(record.peek, peekTarget, isPulled ? 6 : 10, dt);
 
       const want = this.v;
