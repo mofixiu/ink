@@ -216,7 +216,7 @@ function backTexture(release: Release, font: string) {
 // cells to the real thing when the page opens and when a record is pulled out.
 function coverMaterial() {
   const cells = { value: 6 };
-  const material = new THREE.MeshBasicMaterial({ color: 0x141414 });
+  const material = new THREE.MeshBasicMaterial({ color: 0x141414, transparent: true });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uCells = cells;
     shader.fragmentShader = shader.fragmentShader
@@ -245,8 +245,9 @@ class Record {
   readonly back: THREE.Mesh;
   readonly faceMat: THREE.MeshBasicMaterial;
   readonly cells: { value: number };
-  readonly edgeMat = new THREE.MeshBasicMaterial({ color: 0xd9c9bb });
-  readonly backMat = new THREE.MeshBasicMaterial({ color: 0xfff1e8 });
+  // transparent so the other records can fade right out on a phone while one is out
+  readonly edgeMat = new THREE.MeshBasicMaterial({ color: 0xd9c9bb, transparent: true });
+  readonly backMat = new THREE.MeshBasicMaterial({ color: 0xfff1e8, transparent: true });
   readonly disc = new THREE.Group();
   readonly spinner = new THREE.Group();
   readonly vinylMat = new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide });
@@ -259,6 +260,7 @@ class Record {
   hover: { px: number; py: number } | null = null;
   peek = 0;
   dim = 0;
+  fade = 0;
   reveal = -1; // -1 waiting for the cover; 0–1 sharpening; 1 done
   revealDelay = 0;
   spinRate = 0;
@@ -312,13 +314,21 @@ export class LibraryScene {
   private last = performance.now();
   private loadedCount = 0;
   private readyFired = false;
-  private down: { x: number; y: number; onPulled: boolean; target: number | null; id: number } | null = null;
+  private down: { x: number; y: number; onPulled: boolean; target: number | null; touch: boolean } | null = null;
   private carrying = false;
   private overDeck = false;
   private readonly carryAt = new THREE.Vector3();
   private readonly carryVel = new THREE.Vector2();
+  /** from the pointer to the carried disc's centre, on screen */
+  private readonly grab = new THREE.Vector2();
+  /** the carried disc's centre, on screen */
+  private readonly carryScreen = new THREE.Vector2();
   private lastMove = { x: 0, y: 0, t: 0 };
   private disposed = false;
+  // Drawing only when something on screen has changed saves a phone's battery: a still library
+  // costs nothing. `dirty` forces the next frame (a texture arrived, the window changed size).
+  private dirty = true;
+  private lastFrameKey = NaN;
 
   // scratch objects, reused every frame
   private readonly v = new THREE.Vector3();
@@ -326,6 +336,7 @@ export class LibraryScene {
   private readonly e = new THREE.Euler();
   private readonly ndc = new THREE.Vector2();
   private readonly snap = new THREE.Vector3();
+  private readonly onScreen = new THREE.Vector3();
 
   constructor(
     private readonly el: SceneElements,
@@ -362,6 +373,7 @@ export class LibraryScene {
         record.backMat.map = back;
         record.backMat.color.set(0xffffff);
         record.backMat.needsUpdate = true;
+        this.dirty = true;
       });
       loader.load(
         release.cover,
@@ -376,6 +388,7 @@ export class LibraryScene {
           record.faceMat.map = texture;
           record.faceMat.color.set(0xffffff);
           record.faceMat.needsUpdate = true;
+          this.dirty = true;
           record.vinylMat.map = vinyl;
           record.vinylMat.needsUpdate = true;
           record.loaded = true;
@@ -452,6 +465,7 @@ export class LibraryScene {
   }
 
   private readonly resize = () => {
+    this.dirty = true;
     this.width = Math.max(1, window.innerWidth);
     this.height = Math.max(1, window.innerHeight);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -487,12 +501,36 @@ export class LibraryScene {
     return { sx, sy, sr: PLATTER.r * r.width, rect: r };
   }
 
-  private isOverDeck(x: number, y: number) {
+  // Over the turntable: anywhere on its tile, or near the platter. A finger gets a wider margin.
+  private isOverDeck(x: number, y: number, touch = false) {
     const { sx, sy, sr, rect } = this.platter();
     if (!rect.width) return false;
-    const pad = 28;
+    const pad = touch ? 44 : 28;
     const inTile = x > rect.left - pad && x < rect.right + pad && y > rect.top - pad && y < rect.bottom + pad;
-    return inTile || Math.hypot(x - sx, y - sy) < sr * 2.2;
+    return inTile || Math.hypot(x - sx, y - sy) < sr * (touch ? 3 : 2.2);
+  }
+
+  // Close to the record that's out: its sleeve, and the disc showing out of its right-hand side.
+  // A finger only has to come near it.
+  private nearPulled(x: number, y: number, touch: boolean) {
+    const { pulled } = this.state;
+    if (pulled === null || this.records[pulled].flight < 0.9) return false;
+    const r = this.el.spot.getBoundingClientRect();
+    const size = Math.min(r.width, r.height);
+    const pad = touch ? 28 : 4;
+    return x > r.left - pad && x < r.left + size * (1 + DISC_R) + pad && y > r.top - pad && y < r.top + size + pad;
+  }
+
+  /** A record's disc on screen: its centre and radius in CSS px. */
+  private discOnScreen(index: number) {
+    const disc = this.records[index].disc;
+    this.onScreen.copy(disc.position).project(this.camera);
+    const depth = this.camera.position.z / Math.max(1, this.camera.position.z - disc.position.z);
+    return {
+      x: ((this.onScreen.x + 1) / 2) * this.width,
+      y: ((1 - this.onScreen.y) / 2) * this.height,
+      r: DISC_R * disc.scale.x * depth,
+    };
   }
 
   private pick(x: number, y: number) {
@@ -506,55 +544,97 @@ export class LibraryScene {
   }
 
   private readonly onDown = (event: PointerEvent) => {
-    if (this.state.pulled === null || (event.pointerType === "mouse" && event.button !== 0)) return;
-    const target = this.pick(event.clientX, event.clientY);
-    this.down = { x: event.clientX, y: event.clientY, onPulled: target === this.state.pulled, target, id: event.pointerId };
+    const { pulled } = this.state;
+    if (pulled === null || (event.pointerType === "mouse" && event.button !== 0)) return;
+    const touch = event.pointerType !== "mouse";
+    const hit = this.pick(event.clientX, event.clientY);
+    // near the record that's out counts as on it, so a thumb doesn't pull out the one behind
+    const onPulled = hit === pulled || this.nearPulled(event.clientX, event.clientY, touch);
+    this.down = { x: event.clientX, y: event.clientY, onPulled, target: onPulled ? pulled : hit, touch };
     this.lastMove = { x: event.clientX, y: event.clientY, t: performance.now() };
-    this.el.stage.setPointerCapture?.(event.pointerId);
+    try {
+      this.el.stage.setPointerCapture(event.pointerId);
+    } catch {
+      // the pointer has already gone; its move and up events still come here
+    }
   };
 
   private readonly onMove = (event: PointerEvent) => {
     const { pulled, deck } = this.state;
-    if (!this.down) {
-      // hovering while a record is out: say what a press would do
+    const down = this.down;
+    if (!down) {
+      // hovering while a record is out: the cursor says what a press would do
       if (pulled === null || event.pointerType !== "mouse") return;
-      const target = this.pick(event.clientX, event.clientY);
-      this.el.stage.style.cursor = target === pulled ? (deck === pulled ? "default" : "grab") : target !== null ? "pointer" : "zoom-out";
+      const hit = this.pick(event.clientX, event.clientY);
+      const onPulled = hit === pulled || this.nearPulled(event.clientX, event.clientY, false);
+      this.el.stage.style.cursor = onPulled ? (deck === pulled ? "default" : "grab") : hit !== null ? "pointer" : "zoom-out";
       return;
     }
-    const moved = Math.hypot(event.clientX - this.down.x, event.clientY - this.down.y);
-    if (!this.carrying && this.down.onPulled && pulled !== null && deck !== pulled && moved > 6) {
+    const moved = Math.hypot(event.clientX - down.x, event.clientY - down.y);
+    if (!this.carrying && down.onPulled && pulled !== null && deck !== pulled && moved > (down.touch ? 4 : 6)) {
       this.carrying = true;
       this.el.stage.style.cursor = "grabbing";
-      this.screenToWorld(event.clientX, event.clientY, CARRY_Z, this.carryAt);
+      // pick the disc up where it is, so it doesn't jump to the pointer
+      const disc = this.discOnScreen(pulled);
+      this.grab.set(disc.x - event.clientX, disc.y - event.clientY);
+      this.carryVel.set(0, 0);
       this.hooks.carry(true, false);
     }
-    if (this.carrying) {
-      const now = performance.now();
-      const dt = Math.max(1, now - this.lastMove.t);
-      this.carryVel.set((event.clientX - this.lastMove.x) / dt, (event.clientY - this.lastMove.y) / dt);
-      this.lastMove = { x: event.clientX, y: event.clientY, t: now };
-      this.screenToWorld(event.clientX, event.clientY, CARRY_Z, this.carryAt);
-      const over = this.isOverDeck(event.clientX, event.clientY);
-      if (over !== this.overDeck) {
-        this.overDeck = over;
-        this.hooks.carry(true, over);
-      }
+    if (!this.carrying || pulled === null) return;
+    const now = performance.now();
+    const dt = Math.max(1, now - this.lastMove.t);
+    // smoothed, so the last stretch of a flick reads as a flick rather than one jittery step
+    this.carryVel.set(
+      this.carryVel.x * 0.55 + ((event.clientX - this.lastMove.x) / dt) * 0.45,
+      this.carryVel.y * 0.55 + ((event.clientY - this.lastMove.y) / dt) * 0.45,
+    );
+    this.lastMove = { x: event.clientX, y: event.clientY, t: now };
+    // it eases to sit just above a finger, where the thumb doesn't hide it (and centred under a mouse)
+    const lift = down.touch ? Math.min(96, this.discOnScreen(pulled).r * 0.85) : 0;
+    this.grab.x += -this.grab.x * 0.2;
+    this.grab.y += (-lift - this.grab.y) * 0.2;
+    this.carryScreen.set(event.clientX + this.grab.x, event.clientY + this.grab.y);
+    this.screenToWorld(this.carryScreen.x, this.carryScreen.y, CARRY_Z, this.carryAt);
+    const over = this.isOverDeck(this.carryScreen.x, this.carryScreen.y, down.touch);
+    if (over !== this.overDeck) {
+      this.overDeck = over;
+      this.hooks.carry(true, over);
+      if (over) navigator.vibrate?.(8);
     }
   };
 
   private readonly onUp = (event: PointerEvent) => {
     const down = this.down;
     this.down = null;
-    this.el.stage.releasePointerCapture?.(event.pointerId);
+    try {
+      this.el.stage.releasePointerCapture(event.pointerId);
+    } catch {
+      // it wasn't captured
+    }
     if (this.carrying) {
-      this.endCarry(this.isOverDeck(event.clientX, event.clientY));
+      const touch = down?.touch ?? false;
+      // let go over the turntable, or flick the record towards it, and it lands
+      let drop = this.isOverDeck(this.carryScreen.x, this.carryScreen.y, touch);
+      const fresh = performance.now() - this.lastMove.t < 90;
+      const speed = this.carryVel.length();
+      if (!drop && fresh && speed > 0.45) {
+        // follow the flick's path a little way (further the faster it was): if the turntable is on
+        // it, the record lands
+        const reach = Math.min(480, speed * 220);
+        const dx = this.carryVel.x / speed;
+        const dy = this.carryVel.y / speed;
+        for (let d = 20; d <= reach && !drop; d += 20) {
+          drop = this.isOverDeck(this.carryScreen.x + dx * d, this.carryScreen.y + dy * d, touch);
+        }
+      }
+      this.endCarry(drop);
       return;
     }
-    if (!down || Math.hypot(event.clientX - down.x, event.clientY - down.y) > 8) return;
+    if (!down || Math.hypot(event.clientX - down.x, event.clientY - down.y) > 10) return;
     // a tap on the turntable plays the record that's out (or pauses it if it's already on)
     const art = this.el.deckArt.getBoundingClientRect();
-    if (art.width && event.clientX > art.left - 12 && event.clientX < art.right + 12 && event.clientY > art.top - 12 && event.clientY < art.bottom + 12) {
+    const pad = down.touch ? 20 : 12;
+    if (art.width && event.clientX > art.left - pad && event.clientX < art.right + pad && event.clientY > art.top - pad && event.clientY < art.bottom + pad) {
       const { pulled, deck } = this.state;
       if (pulled !== null && deck !== pulled) this.hooks.drop(pulled);
       else this.hooks.deckTap();
@@ -576,7 +656,10 @@ export class LibraryScene {
     this.el.stage.style.cursor = "";
     this.carryVel.set(0, 0);
     this.hooks.carry(false, false);
-    if (drop && pulled !== null) this.hooks.drop(pulled);
+    if (drop && pulled !== null) {
+      navigator.vibrate?.(16);
+      this.hooks.drop(pulled);
+    }
   }
 
   private readonly frame = (now: number) => {
@@ -587,6 +670,8 @@ export class LibraryScene {
     const spot = this.boxOf(this.el.spot);
     const spotSize = Math.max(40, Math.min(spot.w, spot.h));
     const platter = this.platter();
+    // the same test as the page's phone layout: (max-width: 760px), (max-aspect-ratio: 9/10)
+    const narrow = this.width <= 760 || this.width / this.height <= 0.9;
 
     for (const record of this.records) {
       const { index } = record;
@@ -606,6 +691,9 @@ export class LibraryScene {
       record.tiltX = THREE.MathUtils.damp(record.tiltX, hovering ? -(record.hover?.py ?? 0) * 0.5 : 0, 12, dt);
       record.tiltY = THREE.MathUtils.damp(record.tiltY, hovering ? -(record.hover?.px ?? 0) * 0.6 : 0, 12, dt);
       record.dim = THREE.MathUtils.damp(record.dim, pulled !== null && !isPulled ? 1 : 0, 8, dt);
+      // on a phone there's no room for the rest of the shelf round the one that's out: it fades
+      // away, leaving the record, the turntable under it, and the card
+      record.fade = THREE.MathUtils.damp(record.fade, narrow && pulled !== null && !isPulled ? 1 : 0, 10, dt);
 
       const x = home.x + (spot.x - home.x) * k;
       const y = home.y + (spot.y - home.y) * k;
@@ -627,11 +715,15 @@ export class LibraryScene {
       } else if (record.reveal >= 1) record.cells.value = 0;
 
       // nothing until the cover's in: the flat cover underneath shows till then
-      record.root.visible = record.loaded;
+      record.root.visible = record.loaded && record.fade < 0.99;
       const shade = 1 - record.dim * 0.72;
       if (record.loaded) record.faceMat.color.setScalar(shade);
       record.edgeMat.color.setRGB(0.85 * shade, 0.79 * shade, 0.73 * shade);
       record.vinylMat.color.setScalar(shade);
+      const opacity = 1 - record.fade;
+      record.faceMat.opacity = opacity;
+      record.edgeMat.opacity = opacity;
+      record.backMat.opacity = opacity;
 
       // the disc: in its sleeve, in your hand, or on the turntable
       const mode: DiscMode = deck === index ? "deck" : this.carrying && isPulled ? "carry" : "sleeve";
@@ -655,9 +747,9 @@ export class LibraryScene {
       } else if (mode === "carry") {
         want.copy(this.carryAt);
         // shrinks towards the platter's size as it nears the turntable, and snaps over it
-        const near = clamp01(1 - Math.hypot(this.lastMove.x - platter.sx, this.lastMove.y - platter.sy) / Math.max(1, platter.sr * 7));
+        const near = clamp01(1 - Math.hypot(this.carryScreen.x - platter.sx, this.carryScreen.y - platter.sy) / Math.max(1, platter.sr * 7));
         wantScale = spotSize + (platter.sr / DISC_R - spotSize) * near;
-        if (this.overDeck) want.lerp(this.screenToWorld(platter.sx, platter.sy, CARRY_Z * 0.4, this.snap), 0.55);
+        if (this.overDeck) want.lerp(this.screenToWorld(platter.sx, platter.sy, CARRY_Z * 0.4, this.snap), this.down?.touch ? 0.7 : 0.55);
         const vx = THREE.MathUtils.clamp(this.carryVel.x, -3, 3);
         const vy = THREE.MathUtils.clamp(this.carryVel.y, -3, 3);
         wantQ.setFromEuler(this.e.set(vy * 0.22, vx * 0.22, -vx * 0.08));
@@ -666,7 +758,7 @@ export class LibraryScene {
         wantScale = record.root.scale.x;
         wantQ.copy(record.root.quaternion);
       }
-      record.blend = reduced ? 1 : Math.min(1, record.blend + dt / (mode === "carry" ? 0.18 : 0.5));
+      record.blend = reduced ? 1 : Math.min(1, record.blend + dt / (mode === "carry" ? 0.12 : 0.5));
       const b = ease(record.blend);
       if (b >= 1) {
         record.disc.position.copy(want);
@@ -677,13 +769,32 @@ export class LibraryScene {
         record.disc.quaternion.slerpQuaternions(record.from.q, wantQ, b);
         record.disc.scale.setScalar(record.from.s + (wantScale - record.from.s) * b);
       }
-      record.disc.visible = record.loaded && (mode !== "sleeve" || record.peek > 0.004 || record.blend < 1);
+      record.disc.visible = record.loaded && (mode !== "sleeve" || ((record.peek > 0.004 || record.blend < 1) && record.fade < 0.99));
 
       // the platter spins up and runs down like a real one
       record.spinRate = THREE.MathUtils.damp(record.spinRate, mode === "deck" && spinning ? SPIN : 0, mode === "deck" && spinning ? 2.4 : 1.6, dt);
       record.spinner.rotation.z -= record.spinRate * dt;
     }
 
-    this.renderer.render(this.scene, this.camera);
+    // a rounded fingerprint of everything that moves; if it's the same as last frame, skip drawing
+    let key = 0;
+    const add = (v: number) => {
+      key = (key * 31 + Math.round(v * 100)) % 1_000_000_007;
+    };
+    for (const record of this.records) {
+      const { root, disc } = record;
+      add(root.position.x); add(root.position.y); add(root.position.z); add(root.scale.x);
+      add(root.rotation.x * 100); add(root.rotation.y * 100);
+      add(disc.position.x); add(disc.position.y); add(disc.position.z); add(disc.scale.x);
+      add(disc.quaternion.x * 100); add(disc.quaternion.y * 100); add(disc.quaternion.z * 100);
+      add(record.spinner.rotation.z * 100);
+      add(record.cells.value); add(record.faceMat.color.r * 100); add(record.faceMat.opacity * 100);
+      add(root.visible ? 1 : 0); add(disc.visible ? 1 : 0);
+    }
+    if (this.dirty || key !== this.lastFrameKey) {
+      this.renderer.render(this.scene, this.camera);
+      this.lastFrameKey = key;
+      this.dirty = false;
+    }
   };
 }

@@ -330,9 +330,8 @@ export default function MusicLibrary({ releases }: { releases: Release[] }) {
             <PixelButton size="sm" onClick={() => step(-1)} aria-label="Previous record">
               &lt;
             </PixelButton>
-            <PixelButton size="sm" onClick={putBack} aria-label="Put it back">
-              <span className={styles.wideOnly}>Put it back</span>
-              <span className={styles.narrowOnly}>Back</span>
+            <PixelButton size="sm" onClick={putBack}>
+              Put it back
             </PixelButton>
             <PixelButton size="sm" onClick={() => step(1)} aria-label="Next record">
               &gt;
