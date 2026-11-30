@@ -68,8 +68,10 @@ button {
     color: inherit;
 }
 
+/* height: auto keeps an image's shape if anything narrows it (a missing style, a small screen) */
 img {
     display: block;
+    height: auto;
     max-width: 100%;
 }
 
