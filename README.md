@@ -32,6 +32,15 @@ Next.js 16 (App Router with Cache Components), TypeScript, CSS Modules, and thre
 - **`<PageHeader title="…">`** is the zone-page bar: INK logo home, the title, and the white rule. Anything passed as children sits at the right-hand end.
 - Figma art lives in `public/ui/` (logo, LEM. badge, yellow button, headphones, record player).
 
+## Home and Music
+
+- **Home** (`components/home/TitleScreen.tsx`) is the title screen. START, or Enter/Space anywhere, makes the prompt flicker and cuts to black, then goes to `/world`. The headphones open the Music library.
+- **Music** (`components/music/`) is LEM.'s records over the Figma layout:
+  - The page is a grid of cover buttons plus the turntable tile. `scene.ts` (three.js, loaded only on this page) draws a 3D record over each button, so the layout, keyboard and screen-reader behaviour all come from the plain page. If 3D can't run, the flat covers stay and everything still works.
+  - Pull a record out and it flies to the left of the screen, turning over to show its printed back, and its disc slides out. Drag the disc onto the turntable (or press PLAY, or tap the turntable) and the preview plays while it spins, with a level meter on the tile.
+  - "Put it back" leaves a playing record on the turntable. EJECT takes it off.
+  - Keyboard: Tab to a cover, Enter to pull it out, ← → to step through, Esc to put it back.
+
 ## Releases and the pixelator
 
 The Music page's records come from `data/releases.json`. Don't edit that file by hand. Instead:

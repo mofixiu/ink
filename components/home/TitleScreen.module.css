@@ -1,0 +1,210 @@
+/* The title screen, from the 1440×900 Home frame: LEM. badge at (35, 28), headphones at
+   (1322, 37), INK in a 684×263 box at y 211, START 410×113 at y 506, the prompt at y 637. */
+.screen {
+    display: grid;
+    min-height: 100dvh;
+    overflow: hidden;
+    padding: 112px var(--gutter) 80px;
+    place-items: center;
+    position: relative;
+}
+
+.badge {
+    height: 80px;
+    left: 35px;
+    position: absolute;
+    top: 28px;
+    width: 80px;
+}
+
+.headphones {
+    display: block;
+    height: 62px;
+    position: absolute;
+    right: 56px;
+    top: 37px;
+    transition: transform 120ms steps(2, end), filter 120ms;
+    width: 62px;
+}
+
+.headphones img {
+    height: 100%;
+    width: 100%;
+}
+
+.headphones:hover {
+    filter: brightness(1.06);
+    transform: translateY(-3px);
+}
+
+.headphones:active {
+    transform: translateY(3px);
+}
+
+.centre {
+    align-items: center;
+    display: flex;
+    flex-direction: column;
+    /* the group sits a touch above the middle of the frame */
+    transform: translateY(-13px);
+}
+
+.logo {
+    aspect-ratio: 684 / 263;
+    position: relative;
+    /* 684 of 1440 on the Figma frame, and the same share of narrower windows */
+    width: clamp(300px, 47.5vw, 684px);
+    animation:
+        arrive 640ms steps(8, end) both,
+        hover 3.2s 640ms steps(4, jump-none) infinite alternate;
+}
+
+.logo img {
+    height: 100.18%;
+    left: -12.87%;
+    max-width: none;
+    position: absolute;
+    top: -0.09%;
+    width: 128.8%;
+}
+
+.start {
+    margin-top: clamp(20px, 2.22vw, 32px);
+    animation: arrive 480ms 180ms steps(6, end) both;
+}
+
+/* START scales with the window like the rest of the frame (410×113, 48px at 1440) */
+.screen .start {
+    font-size: clamp(30px, 3.33vw, 48px);
+    height: clamp(76px, 7.85vw, 113px);
+    min-width: clamp(250px, 28.5vw, 410px);
+}
+
+.prompt {
+    font-size: clamp(13px, 1.39vw, 20px);
+    line-height: 1.3;
+    margin-top: clamp(12px, 1.25vw, 18px);
+    text-transform: uppercase;
+    white-space: nowrap;
+    animation: blink 1.1s 900ms steps(1, end) infinite both;
+}
+
+/* START pressed: the prompt flickers and the screen cuts to black in pixel steps */
+.screen[data-starting] .prompt {
+    animation-delay: 0ms;
+    animation-duration: 140ms;
+}
+
+.screen[data-starting]::after {
+    animation: blackout 520ms steps(5, end) forwards;
+    background: var(--ink-black);
+    content: "";
+    inset: 0;
+    pointer-events: none;
+    position: fixed;
+    z-index: 10;
+}
+
+@keyframes arrive {
+    from {
+        opacity: 0;
+        transform: translateY(-16px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes hover {
+    from {
+        translate: 0 0;
+    }
+    to {
+        translate: 0 -6px;
+    }
+}
+
+@keyframes blink {
+    0%,
+    54% {
+        opacity: 1;
+    }
+    55%,
+    100% {
+        opacity: 0;
+    }
+}
+
+@keyframes blackout {
+    0%,
+    30% {
+        opacity: 0;
+    }
+    100% {
+        opacity: 1;
+    }
+}
+
+@media (max-width: 760px) {
+    .screen {
+        padding: 96px var(--gutter) 64px;
+    }
+
+    .badge {
+        height: 56px;
+        left: 16px;
+        top: 18px;
+        width: 56px;
+    }
+
+    .headphones {
+        height: 48px;
+        right: 16px;
+        top: 22px;
+        width: 48px;
+    }
+
+    .logo {
+        width: 88vw;
+    }
+
+    .start {
+        margin-top: 28px;
+    }
+
+    .screen .start {
+        font-size: 30px;
+        height: 76px;
+        min-width: min(260px, 72vw);
+    }
+
+    .prompt {
+        font-size: 13px;
+        margin-top: 16px;
+    }
+}
+
+@media (max-width: 1100px) {
+    .screen .start {
+        --unit: 4px;
+    }
+}
+
+@media (max-height: 560px) and (min-width: 761px) {
+    .screen {
+        padding-top: 96px;
+    }
+
+    .logo {
+        width: min(480px, 70vw);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .logo,
+    .start,
+    .prompt {
+        animation: none;
+    }
+}
