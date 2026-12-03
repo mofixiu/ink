@@ -1,0 +1,246 @@
+/* An article, from the News article frame (the header, the yellow 40px title centred under it, the
+   words set justified in Space Grotesk, BACK centred under them) inside its card's box from the
+   News frame, grown to a reading column. BACK is the Events frame's (components/BackButton). */
+.page {
+    display: grid;
+    gap: 32px;
+    justify-items: center;
+    padding: 12px var(--gutter) 56px;
+}
+
+.article {
+    background: var(--tint);
+    border: 1px solid var(--news-edge);
+    border-radius: 8px;
+    padding: 32px 56px 40px;
+    width: min(920px, 100%);
+}
+
+.article[data-tint="green"] {
+    --tint: var(--news-green);
+}
+
+.article[data-tint="navy"] {
+    --tint: var(--news-navy);
+}
+
+.article[data-tint="maroon"] {
+    --tint: var(--news-maroon);
+}
+
+/* ---------- the top ---------- */
+.meta {
+    color: #ede7d9;
+    display: flex;
+    flex-wrap: wrap;
+    font-size: 14px;
+    gap: 4px 0;
+    justify-content: center;
+    letter-spacing: 0.06em;
+    line-height: 1.2;
+    opacity: 0.75;
+    text-transform: uppercase;
+}
+
+.meta > * + *::before {
+    content: "·";
+    margin: 0 0.6em;
+}
+
+.title {
+    color: var(--ink-yellow);
+    font-size: 40px;
+    font-weight: 400;
+    line-height: 1.05;
+    margin-top: 16px;
+    text-align: center;
+    text-transform: uppercase;
+    text-wrap: balance;
+}
+
+.image {
+    border: 1px solid var(--news-edge);
+    border-radius: 4px;
+    margin-top: 28px;
+    width: 100%;
+}
+
+/* ---------- the words ---------- */
+.lede,
+.body,
+.facts dd,
+.releaseMeta,
+.tracks {
+    font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+.lede {
+    color: var(--ink-white);
+    font-size: 24px;
+    line-height: 1.45;
+    margin-top: 24px;
+}
+
+.body {
+    color: #dfdfdf;
+    font-size: 20px;
+    hyphens: auto;
+    line-height: 1.65;
+    margin-top: 16px;
+    text-indent: 2.5em;
+}
+
+/* set justified as in the frame, where the column is wide enough not to leave gaps */
+@media (min-width: 1101px) {
+    .body {
+        text-align: justify;
+    }
+}
+
+/* ---------- in brief ---------- */
+.facts {
+    border-top: 1px solid rgb(178 176 164 / 0.4);
+    display: grid;
+    gap: 20px 24px;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    margin-top: 28px;
+    padding-top: 20px;
+}
+
+.fact dt,
+.releaseHeading {
+    color: #ede7d9;
+    font-size: 13px;
+    font-weight: 400;
+    letter-spacing: 0.06em;
+    opacity: 0.75;
+    text-transform: uppercase;
+}
+
+.fact dd {
+    color: var(--ink-white);
+    font-size: 18px;
+    line-height: 1.35;
+    margin-top: 6px;
+}
+
+/* ---------- the record it goes with ---------- */
+.release {
+    align-items: flex-start;
+    background: rgb(0 0 0 / 0.35);
+    border: 1px solid rgb(178 176 164 / 0.4);
+    border-radius: 6px;
+    display: flex;
+    gap: 24px;
+    margin-top: 24px;
+    padding: 20px;
+}
+
+.cover {
+    border-radius: 4px;
+    flex: none;
+    height: 128px;
+    image-rendering: pixelated;
+    width: 128px;
+}
+
+.about {
+    min-width: 0;
+}
+
+.releaseTitle {
+    color: var(--ink-yellow);
+    font-size: 22px;
+    line-height: 1.1;
+    margin-top: 8px;
+}
+
+.releaseMeta {
+    color: var(--news-grey);
+    font-size: 15px;
+    margin-top: 6px;
+}
+
+.tracks {
+    color: var(--ink-white);
+    counter-reset: track;
+    display: flex;
+    flex-wrap: wrap;
+    font-size: 16px;
+    gap: 4px 20px;
+    list-style: none;
+    margin-top: 12px;
+}
+
+.tracks li::before {
+    color: var(--news-grey);
+    content: counter(track, decimal-leading-zero) " ";
+    counter-increment: track;
+}
+
+.listen {
+    color: var(--ink-yellow);
+    display: inline-block;
+    font-size: 14px;
+    letter-spacing: 0.06em;
+    margin-top: 16px;
+    text-decoration: none;
+    text-transform: uppercase;
+}
+
+.listen:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+/* ---------- phones ---------- */
+@media (max-width: 760px) {
+    .page {
+        gap: 28px;
+        padding: 8px var(--gutter) 40px;
+    }
+
+    .article {
+        padding: 24px 18px 28px;
+    }
+
+    .meta {
+        font-size: 12px;
+    }
+
+    .title {
+        font-size: 26px;
+        margin-top: 12px;
+    }
+
+    .lede {
+        font-size: 19px;
+        margin-top: 24px;
+    }
+
+    .body {
+        font-size: 17px;
+        line-height: 1.6;
+        text-indent: 0;
+    }
+
+    .facts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        margin-top: 28px;
+    }
+
+    .fact dd {
+        font-size: 16px;
+    }
+
+    .release {
+        flex-direction: column;
+        gap: 16px;
+        padding: 16px;
+    }
+
+    .cover {
+        height: 96px;
+        width: 96px;
+    }
+}

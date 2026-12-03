@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Silkscreen } from "next/font/google";
 import Starfield from "@/components/Starfield";
+import BackgroundMusic from "@/components/sound/BackgroundMusic";
 import "./globals.css";
 
 // The pixel type on every Figma frame.
@@ -30,7 +31,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body suppressHydrationWarning>
         {/* The stars sit behind every page, so they carry on across navigation. */}
         <Starfield />
-        {children}
+        {/* So does the background music: one player for the whole visit. */}
+        <BackgroundMusic>{children}</BackgroundMusic>
       </body>
     </html>
   );

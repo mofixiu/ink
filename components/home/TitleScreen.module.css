@@ -1,5 +1,6 @@
-/* The title screen, from the 1440×900 Home frame: LEM. badge at (35, 28), headphones at
-   (1322, 37), INK in a 684×263 box at y 211, START 410×113 at y 506, the prompt at y 637. */
+/* The title screen, from the 1440×900 Home frame: LEM. badge at (35, 28), headphones (the
+   background music's switch, 62×62) at (1322, 37), INK in a
+   684×263 box at y 211, START 410×113 at y 506, the prompt at y 637. */
 .screen {
     display: grid;
     min-height: 100dvh;
@@ -17,28 +18,11 @@
     width: 80px;
 }
 
-.headphones {
-    display: block;
-    height: 62px;
+.screen .headphones {
+    --size: 62px;
     position: absolute;
     right: 56px;
     top: 37px;
-    transition: transform 120ms steps(2, end), filter 120ms;
-    width: 62px;
-}
-
-.headphones img {
-    height: 100%;
-    width: 100%;
-}
-
-.headphones:hover {
-    filter: brightness(1.06);
-    transform: translateY(-3px);
-}
-
-.headphones:active {
-    transform: translateY(3px);
 }
 
 .centre {
@@ -158,11 +142,10 @@
         width: 56px;
     }
 
-    .headphones {
-        height: 48px;
+    .screen .headphones {
+        --size: 48px;
         right: 16px;
         top: 22px;
-        width: 48px;
     }
 
     .logo {

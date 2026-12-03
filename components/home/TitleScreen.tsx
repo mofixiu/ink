@@ -1,10 +1,10 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useRef, type MouseEvent } from "react";
 import PixelButton from "@/components/PixelButton";
+import Headphones from "@/components/sound/Headphones";
 import styles from "./TitleScreen.module.css";
 
 // Where START goes: the globe hub ("Spin the world, pick a zone").
@@ -61,9 +61,8 @@ export default function TitleScreen() {
     <main ref={screen} className={styles.screen}>
       <Image className={styles.badge} src="/ui/lem-badge.png" alt="LEM." width={80} height={80} preload />
 
-      <Link href="/music" className={styles.headphones} aria-label="Music library" title="Music library">
-        <Image src="/ui/headphones.png" alt="" width={62} height={62} />
-      </Link>
+      {/* the headphones turn the background music on and off (the Music library is in the World) */}
+      <Headphones className={styles.headphones} />
 
       <div className={styles.centre}>
         <h1 className={styles.logo}>

@@ -1,0 +1,38 @@
+/* The 1440×900 Events frame: the padlock (31×41) at y 331, LOCKED (18px) at y 392, and BACK
+   (249×64, components/BackButton) at y 444, all on the centre line. */
+.locked {
+    align-content: center;
+    display: grid;
+    justify-items: center;
+    min-height: calc(100dvh - var(--header-height));
+    /* the group sits above the middle of the space under the header */
+    padding: 24px var(--gutter) calc(42px + 16dvh);
+    text-align: center;
+}
+
+.lock {
+    display: block;
+    fill: var(--ink-yellow);
+    height: 42px;
+    width: 31px;
+}
+
+.state {
+    color: #ede7d9;
+    font-size: 18px;
+    letter-spacing: 0.06em;
+    line-height: 1;
+    margin: 16px 0 34px;
+    text-transform: uppercase;
+}
+
+/* phones on their side */
+@media (max-height: 500px) {
+    .locked {
+        padding-bottom: 24px;
+    }
+
+    .state {
+        margin: 14px 0 24px;
+    }
+}

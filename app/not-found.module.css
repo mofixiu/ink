@@ -8,6 +8,13 @@
     text-align: center;
 }
 
+/* the background music's headphones, in the top-right corner like the other pages */
+.page .music {
+    position: absolute;
+    right: var(--gutter);
+    top: 27px;
+}
+
 .logo {
     height: auto;
     margin-bottom: 12px;

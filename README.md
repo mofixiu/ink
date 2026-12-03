@@ -6,7 +6,9 @@ The website for INK (Ink Lab Inc.), LEM.'s label. It's built from page 4 of the 
 | --- | --- | --- |
 | Title screen (INK, START) | `/` | Mofi |
 | Globe hub ("Spin the world, pick a zone") | `/world` | partner |
-| Archive, Events, News | `/archive`, `/events`, `/news` | partner |
+| Events (locked for now) | `/events` | partner |
+| News, and a page for each article | `/news`, `/news/<slug>` | partner |
+| Archive | `/archive` | partner |
 | Music library (records and turntable) | `/music` | Mofi |
 
 Any route that isn't built yet shows the "This zone isn't open yet" page (`app/not-found.tsx`).
@@ -29,17 +31,52 @@ Next.js 16 (App Router with Cache Components), TypeScript, CSS Modules, and thre
 - **Type** is Silkscreen, loaded once in `app/layout.tsx` as `var(--font-pixel)`. Every element gets it by default.
 - **`<Starfield />`** is the Figma's starfield, drawn behind every page from the root layout. Don't add another one.
 - **`<PixelButton>`** is the yellow pixel button. Give it `href` for a link or `onClick` for a button, and `size="lg" | "md" | "sm"`.
-- **`<PageHeader title="…">`** is the zone-page bar: INK logo home, the title, and the white rule. Anything passed as children sits at the right-hand end.
+- **`<PageHeader title="…">`** is the zone-page bar: INK logo home, the title, the white rule, and the background music's headphones at the right-hand end (anything passed as children goes just before it). `back="/parent"` adds a small BACK after the logo.
+- **`<BackButton parent="…">`** is BACK. It goes to the page you were really on before (the browser's history, so that page is as you left it). If there's no earlier page of the site in this tab (the page was opened from a link, a bookmark or a new tab), it goes up to `parent` instead. `look="corner"` is the small one for headers and corners; the default is the big one under Events and articles. Each page has one BACK at most:
+
+  | Page | BACK | Up to, when opened directly |
+  | --- | --- | --- |
+  | Title screen | none (it's the start) | |
+  | World | top-left corner | `/` |
+  | Events | under the padlock | `/world` |
+  | News | in the header | `/world` |
+  | An article | under the article | `/news` |
+  | Music | in the header | `/world` |
+
+- **Background music** (`components/sound/`) plays across the site: one `<audio>` for the whole visit, in the root layout, so it keeps its place from page to page. The track is `public/audio/Juhani Junkala [Chiptune Adventures] 1. Stage 1.ogg`.
+  - `<Headphones />` (`components/sound/Headphones.tsx`) is its one on/off switch: Home's headphones tile, on every page but Music. It shows sound waves beside the ear cups only while the music is really playing, a slash through the headphones when it's muted (or couldn't load), and the plain headphones while the browser waits for a first tap before it allows sound. It doesn't go anywhere: the Music library is reached from the World. Muting is remembered (localStorage), across pages, reloads and tabs.
+  - Browsers may not allow sound until the visitor taps, clicks or presses a key; the music starts then.
+  - The Music section (`app/music/layout.tsx`) holds it paused while you're in there, and hides the toggle. Leaving carries on from where it was, unless it was muted.
 - Figma art lives in `public/ui/` (logo, LEM. badge, yellow button, headphones, record player).
 
 ## Home and Music
 
-- **Home** (`components/home/TitleScreen.tsx`) is the title screen. START, or Enter/Space anywhere, makes the prompt flicker and cuts to black, then goes to `/world`. The headphones open the Music library.
+- **Home** (`components/home/TitleScreen.tsx`) is the title screen. START, or Enter/Space anywhere, makes the prompt flicker and cuts to black, then goes to `/world`. The headphones turn the background music on and off (the Music library is the Music zone in the World).
 - **Music** (`components/music/`) is LEM.'s records over the Figma layout:
   - The page is a grid of cover buttons plus the turntable tile. `scene.ts` (three.js, loaded only on this page) draws a 3D record over each button, so the layout, keyboard and screen-reader behaviour all come from the plain page. If 3D can't run, the flat covers stay and everything still works.
   - Pull a record out and it flies to the left of the screen, turning over to show its printed back, and its disc slides out. Drag the disc onto the turntable (or press PLAY, or tap the turntable) and the preview plays while it spins, with a level meter on the tile.
   - "Put it back" leaves a playing record on the turntable. EJECT takes it off.
   - Keyboard: Tab to a cover, Enter to pull it out, ← → to step through, Esc to put it back.
+
+## World
+
+**World** (`components/world/`) is the globe hub that START leads to.
+
+- **The zones** are in `lib/zones.ts`: each one's name, the line on its banner, its page, and the longitude and latitude its landmark stands at. Add a zone there and give it a landmark in `landmarks.ts`.
+- **The globe** (`globe.ts`) is drawn on a 46×46 canvas, scaled up with crisp pixels. It's the Earth seen from straight ahead, lit from the upper left, with a 30° grid. The map is a list of coastlines, 5° to a cell.
+- **The landmarks** (`landmarks.ts`) are pixel art made from a few boxes and circles in the site's greys and yellows, drawn as SVG. Each one is a button that follows its spot on the globe, and fades out round the back.
+- **Spinning:** drag sideways anywhere around the globe, with a mouse or a finger. It follows the pointer, carries on with a fling, then settles with the nearest zone in front. That zone locks on and its banner comes up. Tap another landmark to turn to it, or the one in front to go there. Tab and Enter work too.
+- **WARP TO ZONE** zooms in, cuts to black like START, and goes to the zone's page. Archive shows "This zone isn't open yet" until it's built.
+- The globe keeps its place while you're in a zone, so Back finds it where you left it.
+
+## Events and News
+
+Both use the zone header: `<PageHeader mark="lem">` puts the LEM. badge where the INK logo goes, with no rule, as on their frames. Their words are Space Grotesk (`lib/fonts.ts`), like the World banner.
+
+- **Events** (`app/events/`) is locked, as on its frame: the padlock, LOCKED, and BACK.
+- **News** (`app/news/`) is a card for each article in `lib/news.ts`. Each article has a page at `/news/<slug>`, built ahead of time; any other slug is the not-found page.
+  - Opening a card grows the card's box into the article's page. It's one named React `<ViewTransition>` on both pages, drawn in `app/globals.css`. Going back through the browser's history (BACK, or the browser's Back) doesn't animate; browsers without view transitions just change page.
+  - An article has its card line, its facts in brief, and the release it goes with if there is one. A date, a picture and more paragraphs show up when they're filled in. Only write what's true: there's no filler.
 
 ## Releases and the pixelator
 

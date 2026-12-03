@@ -11,9 +11,21 @@
     z-index: 2;
 }
 
+/* the logo, and a small BACK after it on pages that ask for one; neither shrinks (where the
+   window is narrow the title moves over rather than run into them) */
+.start {
+    align-items: center;
+    align-self: stretch;
+    display: flex;
+    gap: 16px;
+}
+
+.start > * {
+    flex: none;
+}
+
 .home {
     display: block;
-    justify-self: start;
     transition: filter 120ms, transform 120ms steps(2, end);
     width: 148px;
 }
@@ -45,6 +57,19 @@
     justify-content: flex-end;
 }
 
+/* mark="lem", from the 1440×900 Events and News frames: no rule, and the LEM. badge (80×80, the
+   size Home draws it) with its drawing 31px in from the left, level with the title */
+.lem {
+    border-bottom-color: transparent;
+    padding-top: 4px;
+}
+
+.lem .home {
+    align-self: start;
+    margin: 16px 0 0 calc(22px - var(--gutter));
+    width: 80px;
+}
+
 @media (max-width: 760px) {
     .header {
         padding-top: 6px;
@@ -57,6 +82,25 @@
     .title {
         font-size: 18px;
         line-height: 1;
+    }
+
+    .header {
+        gap: 10px;
+    }
+
+    .start {
+        gap: 8px;
+    }
+
+    /* the INK logo makes room for BACK */
+    .withBack:not(.lem) .home {
+        width: 72px;
+    }
+
+    .lem .home {
+        align-self: center;
+        margin: 4px 0 0 -6px;
+        width: 52px;
     }
 }
 
@@ -72,5 +116,11 @@
     .title {
         font-size: 20px;
         line-height: 1;
+    }
+
+    .lem .home {
+        align-self: center;
+        margin: 2px 0 0 -6px;
+        width: 48px;
     }
 }
