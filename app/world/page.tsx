@@ -1,15 +1,10 @@
 import type { Metadata } from "next";
-import { Space_Grotesk } from "next/font/google";
+import BackButton from "@/components/BackButton";
+import Headphones from "@/components/sound/Headphones";
 import WorldPicker from "@/components/world/WorldPicker";
+import { sans } from "@/lib/fonts";
 import { ZONES } from "@/lib/zones";
-
-// The plain type under each zone's name on the World banner. Everything else is Silkscreen.
-const sans = Space_Grotesk({
-  weight: ["400"],
-  subsets: ["latin"],
-  variable: "--font-sans",
-  display: "swap",
-});
+import styles from "./world.module.css";
 
 export const metadata: Metadata = {
   title: "World",
@@ -19,6 +14,11 @@ export const metadata: Metadata = {
 export default function WorldPage() {
   return (
     <main className={sans.variable}>
+      {/* the World has no header: BACK and the music's headphones sit in its top corners */}
+      <nav className={styles.corners} aria-label="Page">
+        <BackButton parent="/" look="corner" />
+        <Headphones />
+      </nav>
       <WorldPicker zones={ZONES} />
     </main>
   );

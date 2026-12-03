@@ -1,0 +1,46 @@
+/* The big BACK under the Events and article pages: 249×64 with 32px type on the 1440 frames. */
+.page {
+    --unit: 4px;
+    font-size: 32px;
+    min-width: 249px;
+}
+
+/* The small one, in a header or a corner: the same art at the size of the sound toggle beside it,
+   and just the arrow on phones. */
+.corner {
+    --unit: 3px;
+    height: 44px;
+    padding: 0 14px 0 12px;
+}
+
+.arrow {
+    margin-right: 0.5em;
+}
+
+@media (max-width: 760px) {
+    .page {
+        font-size: 24px;
+        min-width: 200px;
+    }
+
+    .corner {
+        height: 40px;
+        justify-content: center;
+        padding: 0;
+        width: 40px;
+    }
+
+    .arrow {
+        margin-right: 0;
+    }
+
+    .word {
+        /* the button keeps its name ("Back") for screen readers */
+        clip-path: inset(50%);
+        height: 1px;
+        overflow: hidden;
+        position: absolute;
+        white-space: nowrap;
+        width: 1px;
+    }
+}

@@ -1,0 +1,73 @@
+/* Home's headphones tile (public/ui/headphones.png), --size across: 62px on Home, smaller in the
+   page headers and corners. The marks are drawn on the art's own 32×32 pixel grid. */
+.headphones {
+    --size: 44px;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    display: block;
+    flex: none;
+    height: var(--size);
+    padding: 0;
+    position: relative;
+    transition: transform 120ms steps(2, end), filter 120ms;
+    -webkit-tap-highlight-color: transparent;
+    width: var(--size);
+}
+
+.headphones img,
+.marks {
+    display: block;
+    height: 100%;
+    left: 0;
+    position: absolute;
+    top: 0;
+    width: 100%;
+}
+
+.marks {
+    fill: var(--ink-outline);
+    pointer-events: none;
+}
+
+.marks .edge {
+    fill: var(--ink-yellow);
+}
+
+.headphones:hover {
+    filter: brightness(1.06);
+    transform: translateY(-3px);
+}
+
+.headphones:active {
+    filter: brightness(0.94);
+    transform: translateY(3px);
+}
+
+/* playing: the outer waves pulse, in two steps like the rest of the pixel art */
+.far {
+    animation: pulse 900ms steps(1, end) infinite;
+}
+
+@keyframes pulse {
+    0%,
+    49% {
+        opacity: 1;
+    }
+    50%,
+    100% {
+        opacity: 0;
+    }
+}
+
+@media (max-width: 760px) {
+    .headphones {
+        --size: 40px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .far {
+        animation: none;
+    }
+}

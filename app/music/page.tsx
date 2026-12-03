@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default function MusicPage() {
   return (
     <main>
-      <PageHeader title="Music library" />
+      <PageHeader title="Music library" back="/world" />
       <MusicLibrary releases={RELEASES} />
     </main>
   );

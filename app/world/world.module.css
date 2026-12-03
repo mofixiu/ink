@@ -1,0 +1,31 @@
+/* The World's top corners, level with "SPIN THE WORLD. PICK A ZONE.": BACK on the left, where the
+   frame had its small chip, and the music's headphones on the right. On phones they're a row above the
+   heading (components/world/WorldPicker.module.css leaves the room). */
+.corners {
+    align-items: center;
+    display: flex;
+    justify-content: space-between;
+    left: 0;
+    padding: 0 var(--gutter);
+    pointer-events: none;
+    position: absolute;
+    right: 0;
+    top: 48px;
+    z-index: 3;
+}
+
+.corners > * {
+    pointer-events: auto;
+}
+
+@media (max-width: 760px) {
+    .corners {
+        top: 16px;
+    }
+}
+
+@media (max-height: 560px) and (min-width: 561px) {
+    .corners {
+        top: 8px;
+    }
+}

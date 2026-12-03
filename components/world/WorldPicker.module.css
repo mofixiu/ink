@@ -327,9 +327,10 @@
 
 /* ---------- phones ---------- */
 @media (max-width: 760px) {
+    /* the heading sits under the row with BACK and the music's headphones (app/world) */
     .world {
-        --globe: min(92vw, calc(100dvh - 300px));
-        padding-top: 32px;
+        --globe: min(92vw, calc(100dvh - 340px));
+        padding-top: 72px;
     }
 
     .heading {

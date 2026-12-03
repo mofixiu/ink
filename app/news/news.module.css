@@ -1,0 +1,86 @@
+/* The 1440×900 News frame: cards 451×222 in three columns from x 30, 16 apart, the first row at
+   y 123. Each card is its own dark colour with a 1px warm grey edge; the title is 24px yellow
+   Silkscreen, centred, and the line under it 15px Space Grotesk. */
+.grid {
+    display: grid;
+    gap: 16px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    list-style: none;
+    padding: 25px 30px 48px;
+}
+
+.card {
+    aspect-ratio: 451 / 222;
+    background: var(--tint);
+    border: 1px solid var(--news-edge);
+    border-radius: 8px;
+    display: block;
+    padding: 16px 15px;
+    text-decoration: none;
+    transition: border-color 120ms steps(2, end), transform 120ms steps(2, end);
+}
+
+.card[data-tint="green"] {
+    --tint: var(--news-green);
+}
+
+.card[data-tint="navy"] {
+    --tint: var(--news-navy);
+}
+
+.card[data-tint="maroon"] {
+    --tint: var(--news-maroon);
+}
+
+.card:hover {
+    border-color: var(--ink-yellow);
+    transform: translateY(-2px);
+}
+
+.card:focus-visible {
+    border-color: var(--ink-yellow);
+}
+
+.title {
+    color: var(--ink-yellow);
+    font-size: 24px;
+    font-weight: 400;
+    line-height: 20px;
+    text-align: center;
+    text-transform: uppercase;
+}
+
+.summary {
+    color: var(--news-grey);
+    font-family: var(--font-sans), system-ui, sans-serif;
+    font-size: 15px;
+    line-height: 18px;
+    margin-top: 6px;
+}
+
+/* two columns on tablets and small laptops */
+@media (max-width: 1100px) {
+    .grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        padding-inline: var(--gutter);
+    }
+
+    .title {
+        font-size: 20px;
+        line-height: 18px;
+    }
+}
+
+/* one on phones; the cards keep their shape but no longer need to be as tall */
+@media (max-width: 640px) {
+    .grid {
+        gap: 12px;
+        grid-template-columns: minmax(0, 1fr);
+        padding-top: 16px;
+    }
+
+    .card {
+        aspect-ratio: auto;
+        min-height: 150px;
+    }
+}
