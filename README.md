@@ -41,6 +41,17 @@ Next.js 16 (App Router with Cache Components), TypeScript, CSS Modules, and thre
   - "Put it back" leaves a playing record on the turntable. EJECT takes it off.
   - Keyboard: Tab to a cover, Enter to pull it out, ← → to step through, Esc to put it back.
 
+## World
+
+**World** (`components/world/`) is the globe hub that START leads to.
+
+- **The zones** are in `lib/zones.ts`: each one's name, the line on its banner, its page, and the longitude and latitude its landmark stands at. Add a zone there and give it a landmark in `landmarks.ts`.
+- **The globe** (`globe.ts`) is drawn on a 46×46 canvas, scaled up with crisp pixels. It's the Earth seen from straight ahead, lit from the upper left, with a 30° grid. The map is a list of coastlines, 5° to a cell.
+- **The landmarks** (`landmarks.ts`) are pixel art made from a few boxes and circles in the site's greys and yellows, drawn as SVG. Each one is a button that follows its spot on the globe, and fades out round the back.
+- **Spinning:** drag sideways anywhere around the globe, with a mouse or a finger. It follows the pointer, carries on with a fling, then settles with the nearest zone in front. That zone locks on and its banner comes up. Tap another landmark to turn to it, or the one in front to go there. Tab and Enter work too.
+- **WARP TO ZONE** zooms in, cuts to black like START, and goes to the zone's page. Archive, Events and News show "This zone isn't open yet" until they're built.
+- The globe keeps its place while you're in a zone, so Back finds it where you left it.
+
 ## Releases and the pixelator
 
 The Music page's records come from `data/releases.json`. Don't edit that file by hand. Instead:

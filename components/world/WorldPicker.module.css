@@ -1,0 +1,403 @@
+/* The World hub, from the 1440×900 frames: "SPIN THE WORLD. PICK A ZONE." centred near the top,
+   the globe 645 across under it, and the zone banner (922×106) along the bottom. --globe is the
+   globe's box; the landmarks and their labels are in art pixels (--px) that grow with it. */
+.world {
+    --globe: min(645px, 90vw, calc(100dvh - 255px));
+    --navy: #141a3c;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    min-height: 100dvh;
+    overflow: hidden;
+    padding: 58px var(--gutter) 14px;
+    position: relative;
+    /* dragging the globe mustn't select the words around it */
+    -webkit-touch-callout: none;
+    user-select: none;
+}
+
+.heading {
+    color: var(--ink-yellow);
+    font-size: clamp(12px, 1.39vw, 20px);
+    font-weight: 400;
+    letter-spacing: 0.16em;
+    line-height: 1.2;
+    text-align: center;
+    text-transform: uppercase;
+}
+
+/* ---------- the globe ---------- */
+/* Everything between the heading and the banner can be dragged, not just the globe itself. */
+.orbit {
+    cursor: grab;
+    display: grid;
+    min-height: 0;
+    min-width: 0;
+    padding: 18px 0 14px;
+    place-items: center;
+    /* sideways drags are ours; up and down still scroll where the page can */
+    touch-action: pan-y;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.world[data-dragging] .orbit,
+.world[data-dragging] .mark {
+    cursor: grabbing;
+}
+
+.stage {
+    --px: clamp(1.5px, calc(var(--globe) * 0.006), 4px);
+    aspect-ratio: 1;
+    opacity: 0;
+    position: relative;
+    transform-origin: 50% var(--focus-y, 50%);
+    width: var(--globe);
+}
+
+/* whole art pixels where the browser can round them, so the landmarks stay crisp */
+@supports (width: round(nearest, 10px, 1px)) {
+    .stage {
+        --px: clamp(1.5px, round(nearest, calc(var(--globe) * 0.006), 1px), 4px);
+    }
+}
+
+.stage[data-ready] {
+    animation: arrive 480ms steps(6, end) both;
+    opacity: 1;
+}
+
+.globe {
+    /* only the round globe is in front of the landmarks on the horizon, not its square's empty
+       corners (the circle takes in every rim pixel whole) */
+    clip-path: circle(50.5% at 50% 50%);
+    height: 100%;
+    image-rendering: pixelated;
+    inset: 0;
+    position: absolute;
+    width: 100%;
+    z-index: 2;
+}
+
+/* ---------- landmarks ---------- */
+/* Each sits on the middle of the globe and is moved to its spot by the script. */
+.mark {
+    appearance: none;
+    background: none;
+    border: 0;
+    color: inherit;
+    cursor: pointer;
+    height: calc(var(--h) * var(--px));
+    left: 50%;
+    margin: calc(var(--h) * var(--px) / -2) 0 0 calc(var(--w) * var(--px) / -2);
+    padding: 0;
+    position: absolute;
+    top: 50%;
+    touch-action: pan-y;
+    -webkit-tap-highlight-color: transparent;
+    width: calc(var(--w) * var(--px));
+}
+
+.art {
+    display: block;
+    height: 100%;
+    overflow: visible;
+    transition: transform 120ms steps(2, end);
+    width: 100%;
+}
+
+.mark:hover .art {
+    transform: translateY(calc(var(--px) * -1));
+}
+
+/* a landmark on the horizon lights up fully while it has keyboard focus (the script sets the
+   dimming inline, hence !important) */
+.mark:focus-visible {
+    opacity: 1 !important;
+    outline: none;
+}
+
+.mark:focus-visible .art {
+    outline: 3px solid var(--ink-yellow);
+    outline-offset: calc(var(--px) * 2);
+}
+
+/* the name under it: a small yellow pixel button while the globe turns… */
+.label {
+    --unit: max(2px, calc(var(--px) * 0.75));
+    border-image: url("/ui/btn-yellow.png") 16 16 24 fill / calc(var(--unit) * 2) calc(var(--unit) * 2) calc(var(--unit) * 3) stretch;
+    border-style: solid;
+    border-width: calc(var(--unit) * 2) calc(var(--unit) * 2) calc(var(--unit) * 3);
+    color: var(--ink-black);
+    font-size: max(10px, calc(var(--px) * 3.25));
+    image-rendering: pixelated;
+    left: 50%;
+    line-height: 1;
+    padding: max(4px, calc(var(--px) * 1.5)) max(10px, calc(var(--px) * 4.5)) max(3px, calc(var(--px) * 1));
+    position: absolute;
+    text-transform: uppercase;
+    top: calc(100% + var(--px) * 4);
+    transform: translateX(-50%);
+    white-space: nowrap;
+}
+
+/* …and white, locked on, once the globe settles with it in front */
+.mark[data-selected="true"] .label {
+    background: var(--ink-white);
+    border: var(--unit) solid var(--ink-outline);
+    border-image: none;
+    box-shadow:
+        inset 0 calc(var(--unit) * -1) 0 var(--ink-grey-light),
+        var(--unit) var(--unit) 0 var(--ink-outline);
+    padding:
+        calc(max(4px, calc(var(--px) * 1.5)) + var(--unit))
+        calc(max(10px, calc(var(--px) * 4.5)) + var(--unit))
+        calc(max(3px, calc(var(--px) * 1)) + var(--unit) * 2);
+}
+
+/* the four corners of the lock-on */
+.brackets {
+    --arm: calc(var(--px) * 8);
+    --bar: max(3px, calc(var(--px) * 1.5));
+    --gap: calc(var(--px) * 4);
+    --white: linear-gradient(var(--ink-white), var(--ink-white));
+    background:
+        var(--white) top left / var(--arm) var(--bar),
+        var(--white) top left / var(--bar) var(--arm),
+        var(--white) top right / var(--arm) var(--bar),
+        var(--white) top right / var(--bar) var(--arm),
+        var(--white) bottom left / var(--arm) var(--bar),
+        var(--white) bottom left / var(--bar) var(--arm),
+        var(--white) bottom right / var(--arm) var(--bar),
+        var(--white) bottom right / var(--bar) var(--arm);
+    background-repeat: no-repeat;
+    inset: calc(var(--gap) * -1);
+    opacity: 0;
+    pointer-events: none;
+    position: absolute;
+}
+
+.mark[data-selected="true"] .brackets {
+    animation:
+        lock-on 240ms steps(3, end) both,
+        breathe 1.2s 240ms steps(1, end) infinite;
+    opacity: 1;
+}
+
+/* the spot a leaning landmark stands on */
+.pin {
+    background: var(--ink-yellow);
+    box-shadow: 0 0 0 max(1px, calc(var(--px) * 0.5)) var(--ink-outline);
+    height: calc(var(--px) * 2.5);
+    left: 50%;
+    margin: calc(var(--px) * -1.25) 0 0 calc(var(--px) * -1.25);
+    opacity: 0;
+    pointer-events: none;
+    position: absolute;
+    top: 50%;
+    width: calc(var(--px) * 2.5);
+}
+
+/* ---------- the zone banner ---------- */
+.banner {
+    align-items: center;
+    background: var(--navy);
+    border: 3px solid var(--ink-yellow);
+    display: flex;
+    gap: 24px;
+    justify-content: space-between;
+    justify-self: center;
+    min-height: 106px;
+    opacity: 0;
+    padding: 16px 28px 16px 26px;
+    transform: translateY(24px);
+    transition:
+        opacity 240ms steps(3, end),
+        transform 240ms steps(3, end),
+        visibility 0s 240ms;
+    visibility: hidden;
+    width: min(922px, 100%);
+}
+
+.banner[data-open="true"] {
+    opacity: 1;
+    transform: none;
+    transition:
+        opacity 240ms steps(3, end),
+        transform 240ms steps(3, end),
+        visibility 0s;
+    visibility: visible;
+}
+
+.about {
+    min-width: 0;
+}
+
+.name {
+    color: var(--ink-yellow);
+    font-size: 27px;
+    font-weight: 400;
+    letter-spacing: 0.12em;
+    line-height: 1;
+    text-transform: uppercase;
+}
+
+.blurb {
+    color: #d3d7ec;
+    font-family: var(--font-sans), system-ui, sans-serif;
+    font-size: 21px;
+    line-height: 1.25;
+    margin-top: 8px;
+}
+
+.banner .warp {
+    --unit: 3px;
+    flex: none;
+    font-size: 13px;
+    height: 46px;
+    letter-spacing: 0.14em;
+    min-width: 265px;
+}
+
+/* ---------- warp ---------- */
+/* WARP TO ZONE: the globe rushes up at the landmark in front and the screen cuts to black */
+.world[data-warping] .stage {
+    animation: warp 560ms steps(7, end) forwards;
+}
+
+.world[data-warping] .banner {
+    opacity: 0;
+}
+
+.world[data-warping]::after {
+    animation: blackout 560ms steps(5, end) forwards;
+    background: var(--ink-black);
+    content: "";
+    inset: 0;
+    pointer-events: none;
+    position: fixed;
+    z-index: 10;
+}
+
+@keyframes arrive {
+    from {
+        opacity: 0;
+        transform: translateY(-16px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes lock-on {
+    from {
+        inset: calc(var(--gap) * -2.5);
+        opacity: 0;
+    }
+    to {
+        inset: calc(var(--gap) * -1);
+        opacity: 1;
+    }
+}
+
+@keyframes breathe {
+    0%,
+    100% {
+        inset: calc(var(--gap) * -1);
+    }
+    50% {
+        inset: calc(var(--gap) * -1 - var(--px));
+    }
+}
+
+@keyframes warp {
+    to {
+        transform: scale(2.6);
+    }
+}
+
+@keyframes blackout {
+    0%,
+    30% {
+        opacity: 0;
+    }
+    100% {
+        opacity: 1;
+    }
+}
+
+/* ---------- phones ---------- */
+@media (max-width: 760px) {
+    .world {
+        --globe: min(92vw, calc(100dvh - 300px));
+        padding-top: 32px;
+    }
+
+    .heading {
+        letter-spacing: 0.12em;
+    }
+
+    .banner {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 14px;
+        min-height: 0;
+        padding: 14px 16px 16px;
+    }
+
+    .name {
+        font-size: 20px;
+    }
+
+    .blurb {
+        font-size: 16px;
+        margin-top: 6px;
+    }
+
+    .banner .warp {
+        min-width: 0;
+        width: 100%;
+    }
+}
+
+/* phones on their side and other short windows: a smaller globe and a one-line banner */
+@media (max-height: 560px) and (min-width: 561px) {
+    .world {
+        --globe: calc(100dvh - 150px);
+        padding-top: 14px;
+        padding-bottom: 10px;
+    }
+
+    .orbit {
+        padding: 8px 0 6px;
+    }
+
+    .banner {
+        align-items: center;
+        flex-direction: row;
+        gap: 16px;
+        min-height: 0;
+        padding: 8px 10px 8px 16px;
+    }
+
+    .name {
+        font-size: 18px;
+    }
+
+    .blurb {
+        font-size: 14px;
+        margin-top: 4px;
+    }
+
+    .banner .warp {
+        height: 40px;
+        min-width: 200px;
+        width: auto;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .stage[data-ready],
+    .mark[data-selected="true"] .brackets {
+        animation: none;
+    }
+}
