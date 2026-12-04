@@ -1,32 +1,130 @@
-/* The Music frame is 1512×982: covers 279×279 in three columns from x 56, rows at y 194 and 621,
-   and the turntable tile (571×383) hanging off the bottom-right corner with the record player
-   (272×204) inside it at (80, 69). Everything here is in proportion to --cover, the size of one
-   cover, which shrinks for shorter and narrower windows. */
+/* The records corner fills the window under the header, over the stars (scene.ts draws it). A
+   record that's out comes to the left of the window, with INK's card for it on the right; on a
+   window taller than it's wide (a phone held upright), the record and the turntable come to the top
+   and the card fills the rest. The scene uses the same test and the same split, so the two agree. */
 .library {
-    /* the grid is 3.174 covers tall under the header; 3.18 keeps it inside the window */
-    --cover: clamp(140px, min(18.45vw, calc((100dvh - var(--header-height)) / 3.18)), 340px);
-    /* the turntable tile's width; the tile's insides are in proportion to it */
-    --deck-w: calc(var(--cover) * 2.047);
-    /* where a pulled-out record goes: the left of the screen, with room on its right for the disc */
-    --spot: min(30vw, calc((100dvh - var(--header-height)) * 0.6), 480px);
-    --spot-left: max(var(--gutter), 7vw);
-    --spot-top: calc(var(--header-height) + (100dvh - var(--header-height) - var(--spot)) / 2 - 28px);
+    --card-w: clamp(260px, 32vw, 420px);
+    /* under a record that's out: where it sits across the window */
+    --under: 32vw;
+    height: calc(100dvh - var(--header-height));
     position: relative;
 }
 
-/* ---------- the grid ---------- */
-.grid {
-    column-gap: calc(var(--cover) * 0.33);
-    display: grid;
-    grid-template-columns: repeat(3, var(--cover));
-    list-style: none;
-    padding: calc(var(--cover) * 0.344) 0 calc(var(--cover) * 0.3) max(var(--gutter), calc(var(--cover) * 0.2));
-    row-gap: calc(var(--cover) * 0.53);
+/* ---------- the 3D corner ---------- */
+.scene {
+    height: calc(100dvh - var(--header-height));
+    left: 0;
+    position: fixed;
+    top: var(--header-height);
+    /* a drag on it moves records and the arm, not the page */
+    touch-action: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    width: 100%;
+    z-index: 1;
 }
 
-.cell {
-    height: var(--cover);
-    width: var(--cover);
+/* until it's ready, and if it can't run */
+.library:not([data-view="3d"]) .scene {
+    visibility: hidden;
+}
+
+.loading {
+    animation: blink 700ms steps(1, end) infinite;
+    color: var(--ink-star-lilac);
+    font-size: 14px;
+    left: 50%;
+    position: fixed;
+    text-transform: uppercase;
+    top: calc(var(--header-height) + (100dvh - var(--header-height)) / 2);
+    transform: translate(-50%, -50%);
+}
+
+/* the name of the record under the pointer (or with the keyboard's focus); the scene moves it */
+.tip {
+    background: var(--ink-black);
+    border: 2px solid var(--ink-white);
+    color: var(--ink-white);
+    display: none;
+    font-size: 12px;
+    left: 0;
+    max-width: 300px;
+    overflow: hidden;
+    padding: 6px 9px 5px;
+    pointer-events: none;
+    position: fixed;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    top: 0;
+    white-space: nowrap;
+    z-index: 5;
+}
+
+.library[data-view="3d"] .tip[data-on] {
+    display: block;
+}
+
+/* what the turntable says, over it: the scene moves it there */
+.tag {
+    align-items: center;
+    background: var(--ink-yellow);
+    clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px);
+    color: var(--ink-black);
+    display: flex;
+    font-size: 12px;
+    gap: 8px;
+    left: 0;
+    padding: 7px 10px 6px;
+    pointer-events: none;
+    position: fixed;
+    text-transform: uppercase;
+    top: 0;
+    white-space: nowrap;
+    z-index: 4;
+}
+
+.tag[hidden],
+.library:not([data-view="3d"]) .tag {
+    display: none;
+}
+
+.tag[data-state="ready"] .tagLabel,
+.tag[data-state="over"] .tagLabel {
+    animation: blink 700ms steps(1, end) infinite;
+}
+
+.meter {
+    height: 14px;
+    image-rendering: pixelated;
+    width: auto;
+}
+
+/* ---------- the record buttons ----------
+   Under the 3D corner they're for keyboards and screen readers: a focused one shows itself in its
+   crate. If the 3D can't run, they're the page, as flat covers. */
+.grid {
+    list-style: none;
+}
+
+.library:not([data-view="flat"]) .grid {
+    clip-path: inset(50%);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    white-space: nowrap;
+    width: 1px;
+}
+
+.library[data-view="flat"] {
+    height: auto;
+}
+
+.library[data-view="flat"] .grid {
+    display: grid;
+    gap: 28px;
+    grid-template-columns: repeat(auto-fill, minmax(min(240px, 40vw), 1fr));
+    padding: 32px var(--gutter) 48px;
 }
 
 .slot {
@@ -36,7 +134,6 @@
     border-radius: 5px;
     cursor: pointer;
     display: block;
-    height: 100%;
     padding: 0;
     position: relative;
     touch-action: manipulation;
@@ -45,245 +142,48 @@
 }
 
 .slot img {
+    aspect-ratio: 1;
     border-radius: 5px;
-    height: 100%;
-    transition: opacity 240ms steps(3, end), transform 120ms steps(2, end);
+    height: auto;
+    transition: transform 120ms steps(2, end);
     user-select: none;
     width: 100%;
 }
 
-/* once the 3D records are drawn over them, the flat covers step aside (they stay as the buttons) */
-.library[data-view="3d"] .slot img {
-    opacity: 0;
-}
-
-.library[data-view="flat"] .slot:hover img {
+.slot:hover img {
     transform: translateY(-6px);
 }
 
 .slot:focus-visible {
     outline: 3px solid var(--ink-yellow);
-    outline-offset: 10px;
+    outline-offset: 8px;
 }
 
-/* ---------- the turntable tile ---------- */
-.deck {
-    --unit: calc(var(--deck-w) * 0.014);
-    border-image-repeat: stretch;
-    border-image-slice: 16 16 24 fill;
-    border-image-source: url("/ui/btn-yellow.png");
-    border-image-width: calc(var(--unit) * 2) calc(var(--unit) * 2) calc(var(--unit) * 3);
-    border-style: solid;
-    border-width: calc(var(--unit) * 2) calc(var(--unit) * 2) calc(var(--unit) * 3);
-    bottom: calc(var(--deck-w) * -0.123);
-    color: var(--ink-black);
-    height: calc(var(--deck-w) * 0.671);
-    image-rendering: pixelated;
-    position: fixed;
-    right: calc(var(--deck-w) * -0.285);
-    transform-origin: 0 0;
-    transition: transform 280ms steps(4, end);
-    width: var(--deck-w);
-    z-index: 2;
-}
-
-/* it leans out of its corner when there's a record to put on it, or one playing. Always by the
-   same amount, so the card standing on it (below) keeps its left edge in line. */
-.deck[data-state="ready"],
-.deck[data-state="over"],
-.deck[data-state="playing"] {
-    transform: translate(calc(var(--deck-w) * -0.05), calc(var(--deck-w) * -0.05));
-}
-
-.deck[data-state="ready"] {
-    animation: beckon 900ms steps(1, end) infinite;
-}
-
-/* grows from its top-left corner, so its left edge stays under the card's */
-.deck[data-state="over"] {
-    outline: calc(var(--unit) * 0.75) solid var(--ink-white);
-    outline-offset: calc(var(--unit) * 1.5);
-    transform: translate(calc(var(--deck-w) * -0.05), calc(var(--deck-w) * -0.05)) scale(1.03);
-}
-
-@keyframes beckon {
-    0%,
-    100% {
-        outline: calc(var(--unit) * 0.75) dashed var(--ink-white);
-        outline-offset: calc(var(--unit) * 1.5);
-    }
-    50% {
-        outline: calc(var(--unit) * 0.75) dashed transparent;
-        outline-offset: calc(var(--unit) * 1.5);
-    }
-}
-
-/* inside the tile, measured from inside its border (16px on the Figma's 571px tile) */
-.deckTop {
-    align-items: center;
-    display: flex;
-    font-size: clamp(10px, calc(var(--deck-w) * 0.024), 15px);
-    gap: calc(var(--deck-w) * 0.02);
-    height: calc(var(--deck-w) * 0.07);
-    left: calc(var(--deck-w) * 0.112);
-    position: absolute;
-    text-transform: uppercase;
-    top: calc(var(--deck-w) * 0.022);
-    white-space: nowrap;
-}
-
-/* at rest the tile is just the record player, as on the Figma */
-.deck[data-state="idle"] .deckTop {
-    visibility: hidden;
-}
-
-/* unless its arm is in someone's hand: then it says what letting go will do */
-.deck[data-arm="held"] .deckTop {
-    visibility: visible;
-}
-
-.deck[data-state="ready"] .deckLabel,
-.deck[data-state="over"] .deckLabel {
-    animation: blink 700ms steps(1, end) infinite;
-}
-
-.meter {
-    height: calc(var(--deck-w) * 0.04);
-    image-rendering: pixelated;
-    width: auto;
-}
-
-.deckArt {
-    appearance: none;
-    background: none;
-    border: 0;
-    cursor: pointer;
-    height: calc(var(--deck-w) * 0.357);
-    left: calc(var(--deck-w) * 0.112);
-    padding: 0;
-    position: absolute;
-    top: calc(var(--deck-w) * 0.093);
-    width: calc(var(--deck-w) * 0.476);
-}
-
-.deckArt[aria-disabled="true"] {
-    cursor: default;
-}
-
-/* With no record out, a drag that starts on the turntable's arm swings it, and one on its disc picks
-   the disc up (scene.ts), so a finger there mustn't scroll the page instead. */
-.library[data-view="3d"] .deckArt {
-    touch-action: none;
-}
-
-/* the arm at rest (TonearmAtRest.tsx), over the picture in its pixels, till the 3D scene draws it */
-.deckArm {
-    height: 100%;
+/* the flat covers with one out: it shows big on the left, the rest dim behind the card */
+.library[data-view="flat"][data-pulled="true"]::before {
+    background: rgba(0, 0, 0, 0.8);
+    content: "";
     inset: 0;
-    pointer-events: none;
-    position: absolute;
-    width: 100%;
-}
-
-.library[data-view="3d"] .deckArm {
-    visibility: hidden;
-}
-
-.deckArt img {
-    height: 100%;
-    -webkit-touch-callout: none;
-    user-select: none;
-    width: 100%;
-}
-
-.deckArt:focus-visible {
-    outline: 3px solid var(--ink-black);
-    outline-offset: 4px;
-}
-
-.deckBottom {
-    align-items: center;
-    display: flex;
-    font-size: clamp(10px, calc(var(--deck-w) * 0.022), 14px);
-    gap: 10px;
-    left: calc(var(--deck-w) * 0.112);
-    position: absolute;
-    top: calc(var(--deck-w) * 0.463);
-    width: calc(var(--deck-w) * 0.56);
-}
-
-.nowPlaying {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    text-transform: uppercase;
-    white-space: nowrap;
-}
-
-.eject {
-    background: var(--ink-black);
-    border: 0;
-    color: var(--ink-yellow);
-    cursor: pointer;
-    flex: none;
-    font-size: inherit;
-    /* big enough for a thumb */
-    min-height: 28px;
-    min-width: 60px;
-    padding: 6px 10px 5px;
-    text-transform: uppercase;
-}
-
-.eject:hover {
-    background: var(--ink-outline);
-    color: var(--ink-white);
-}
-
-/* ---------- the 3D layer ---------- */
-.library[data-view="flat"] .scene {
-    visibility: hidden;
-}
-
-.scene {
-    height: 100%;
-    inset: 0;
-    pointer-events: none;
     position: fixed;
-    width: 100%;
     z-index: 3;
-}
-
-/* catches taps and drags while a record is out */
-.stage {
-    inset: 0;
-    pointer-events: none;
-    position: fixed;
-    touch-action: none;
-    z-index: 4;
-}
-
-.library[data-pulled="true"] .stage {
-    pointer-events: auto;
 }
 
 .spot {
-    height: var(--spot);
-    left: var(--spot-left);
-    pointer-events: none;
+    --spot: min(30vw, calc((100dvh - var(--header-height)) * 0.55), 460px);
+    left: max(var(--gutter), calc(var(--under) - var(--spot) / 2));
     position: fixed;
-    top: var(--spot-top);
+    top: calc(var(--header-height) + (100dvh - var(--header-height) - var(--spot)) / 2);
     width: var(--spot);
-    z-index: 3;
+    z-index: 4;
 }
 
 .spot img {
     border-radius: 5px;
-    height: 100%;
+    height: auto;
     width: 100%;
 }
 
-/* ---------- the card for what's pulled out ---------- */
+/* ---------- the card for what's out ---------- */
 .card {
     /* backwards, not both: once it's in, the card's own opacity (faded during a drag) applies */
     animation: card-in 360ms 120ms steps(6, end) backwards;
@@ -291,18 +191,17 @@
     border: 4px solid var(--ink-white);
     /* stepped corners, like the buttons */
     clip-path: polygon(4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px), 0 4px, 4px 4px);
-    /* It stands on the turntable: the same left edge as the tile once that leans out (0.765 of
-       the tile's width in from the right), 24px above it, however long the card is. Anchored on
-       the right, like the tile, so a scrollbar can't throw the edges out of line. */
-    bottom: calc(var(--deck-w) * 0.598 + 24px);
-    max-height: calc(100dvh - var(--header-height) - 28px - var(--deck-w) * 0.598 - 24px);
+    max-height: calc(100dvh - var(--header-height) - 48px);
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 0 22px 22px;
     position: fixed;
     right: var(--gutter);
+    /* in the middle of the window under the header, however long it is */
+    top: calc(var(--header-height) + (100dvh - var(--header-height)) / 2);
+    transform: translateY(-50%);
     transition: opacity 150ms;
-    width: calc(var(--deck-w) * 0.765 - var(--gutter));
+    width: var(--card-w);
     z-index: 6;
 }
 
@@ -474,33 +373,57 @@
     color: var(--ink-white);
 }
 
-/* ---------- under the pulled-out record ---------- */
-.hint,
+/* ---------- along the bottom ---------- */
 .nav {
-    left: calc(var(--spot-left) + var(--spot) * 0.735);
+    bottom: calc(24px + env(safe-area-inset-bottom));
+    display: flex;
+    gap: 10px;
+    left: var(--under);
     position: fixed;
     transform: translateX(-50%);
+    transition: opacity 150ms;
     z-index: 6;
 }
 
 .hint {
     animation: bob 1.4s steps(2, end) infinite;
     background: var(--ink-yellow);
-    bottom: calc(28px + 44px + 16px);
+    bottom: calc(28px + env(safe-area-inset-bottom));
     clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px);
     color: var(--ink-black);
     font-size: 13px;
+    left: 50%;
+    max-width: min(calc(100vw - 2 * var(--gutter)), 560px);
     padding: 9px 14px 8px;
     pointer-events: none;
+    position: fixed;
+    text-align: center;
     text-transform: uppercase;
-    white-space: nowrap;
+    transform: translateX(-50%);
+    width: max-content;
+    z-index: 6;
 }
 
-.nav {
-    bottom: 28px;
-    display: flex;
-    gap: 10px;
-    transition: opacity 150ms;
+/* with a record out, over the buttons under it */
+.library[data-pulled="true"] .hint {
+    bottom: calc(24px + 44px + 14px + env(safe-area-inset-bottom));
+    left: var(--under);
+    max-width: min(calc(2 * var(--under) - 2 * var(--gutter)), 560px);
+}
+
+/* the words for a mouse or a finger */
+.forTouch {
+    display: none;
+}
+
+@media (hover: none), (pointer: coarse) {
+    .forMouse {
+        display: none;
+    }
+
+    .forTouch {
+        display: inline;
+    }
 }
 
 @keyframes card-in {
@@ -534,150 +457,25 @@
     }
 }
 
-/* ---------- phones and tall windows ----------
-   Two columns, with the turntable docked in the corner. When a record is out, everything else on
-   the shelf fades away. The record and the turntable sit side by side across the top (putting it
-   on is a short move across), and the card goes under them: the row and the card share the same
-   left and right edges. */
-@media (max-aspect-ratio: 9/10), (max-width: 760px) and (min-height: 501px) {
+/* ---------- phones held upright, and other tall windows ----------
+   The record that's out comes to the top with the turntable, and the card fills the rest, down to
+   the buttons. */
+@media (max-aspect-ratio: 9/10) {
     .library {
-        --cover: calc((100vw - 2 * var(--gutter) - 16px) / 2);
-        --deck-w: min(56vw, 300px);
-        --spot: min(36vw, 26dvh, 260px);
-        --spot-left: var(--gutter);
-        --row-top: calc(var(--header-height) + 14px);
-        /* the turntable starts just past the bit of disc showing out of the sleeve (1.27 sleeves) */
-        --panel-left: calc(var(--gutter) + var(--spot) * 1.27 + 10px);
-        --art-w: min(calc(100vw - var(--gutter) - var(--panel-left) - 20px), 300px);
-        --panel-h: calc(var(--art-w) * 0.75 + 64px);
-        --row-h: max(var(--spot), var(--panel-h));
-        --spot-top: calc(var(--row-top) + (var(--row-h) - var(--spot)) / 2);
-    }
-
-    .grid {
-        column-gap: 16px;
-        grid-template-columns: repeat(2, var(--cover));
-        padding: 24px var(--gutter) calc(var(--deck-w) * 0.55 + 40px);
-        row-gap: 22px;
-    }
-
-    /* back in its corner, it steps in rather than jumping */
-    .library:not([data-pulled="true"]) .deck {
-        animation: deck-in 320ms steps(4, end) both;
-    }
-
-    .library:not([data-pulled="true"]) .deckBottom .nowPlaying {
-        display: none;
-    }
-
-    .library[data-pulled="true"] .deck,
-    .library[data-pulled="true"] .deck[data-state] {
-        --deck-w: calc(100vw - var(--gutter) - var(--panel-left));
-        animation: deck-in 320ms steps(4, end) both;
-        bottom: auto;
-        height: var(--panel-h);
-        left: var(--panel-left);
-        right: var(--gutter);
-        top: calc(var(--row-top) + (var(--row-h) - var(--panel-h)) / 2);
-        transform: none;
-        width: auto;
+        --under: 50vw;
+        /* the corner over the card: half the canvas, or on a phone no taller than it needs to be
+           (scene.ts's TALL_CARD_TOP and TALL_STAGE_ASPECT) */
+        --stage: min((100dvh - var(--header-height)) * 0.5, 100vw / 1.3);
     }
 
     .card {
-        bottom: auto;
+        bottom: calc(env(safe-area-inset-bottom) + 76px);
         left: var(--gutter);
-        max-height: calc(100dvh - var(--row-top) - var(--row-h) - 14px - 74px - env(safe-area-inset-bottom));
+        max-height: none;
         padding: 0 16px 18px;
         right: var(--gutter);
-        top: calc(var(--row-top) + var(--row-h) + 14px);
-        width: auto;
-    }
-
-    .nav {
-        bottom: calc(env(safe-area-inset-bottom) + 14px);
-        left: 50%;
-        transform: translateX(-50%);
-    }
-}
-
-/* ---------- phones on their side, and other short windows ----------
-   The record, the turntable and the card side by side, the card running the full height. */
-@media (max-height: 500px) and (min-aspect-ratio: 9/10) {
-    .library {
-        --spot: min(calc(100dvh - var(--header-height) - 40px), 22vw);
-        --spot-left: var(--gutter);
-        --spot-top: calc(var(--header-height) + (100dvh - var(--header-height) - var(--spot)) / 2 - 18px);
-        --panel-left: calc(var(--gutter) + var(--spot) * 1.27 + 10px);
-        --panel-w: min(25vw, 240px);
-        --art-w: calc(var(--panel-w) - 20px);
-        --panel-h: calc(var(--art-w) * 0.75 + 64px);
-    }
-
-    .library[data-pulled="true"] .deck,
-    .library[data-pulled="true"] .deck[data-state] {
-        --deck-w: var(--panel-w);
-        animation: deck-in 320ms steps(4, end) both;
-        bottom: auto;
-        height: var(--panel-h);
-        left: var(--panel-left);
-        right: auto;
-        top: calc(var(--header-height) + (100dvh - var(--header-height) - var(--panel-h)) / 2);
+        top: calc(var(--header-height) + var(--stage));
         transform: none;
-        width: var(--panel-w);
-    }
-
-    .card {
-        bottom: auto;
-        left: calc(var(--panel-left) + var(--panel-w) + 12px);
-        max-height: calc(100dvh - var(--header-height) - 20px);
-        padding: 0 16px 16px;
-        right: var(--gutter);
-        top: calc(var(--header-height) + 10px);
-        width: auto;
-    }
-
-    /* along the bottom from the left margin (it's wider than the record above it) */
-    .nav {
-        bottom: calc(env(safe-area-inset-bottom) + 8px);
-        left: var(--gutter);
-        transform: none;
-    }
-}
-
-/* ---------- inside the turntable panel, on both of the layouts above ---------- */
-@media (max-aspect-ratio: 9/10), (max-width: 760px) and (min-height: 501px), (max-height: 500px) and (min-aspect-ratio: 9/10) {
-    .library[data-pulled="true"] .deck[data-state="ready"] {
-        animation:
-            deck-in 320ms steps(4, end) both,
-            beckon 900ms steps(1, end) infinite;
-    }
-
-    .library[data-pulled="true"] .deck[data-state="over"] {
-        transform: scale(1.03);
-        transform-origin: 50% 50%;
-    }
-
-    /* the label centred over the record player, clear of the disc beside the panel */
-    .library[data-pulled="true"] .deckTop {
-        height: 22px;
-        justify-content: center;
-        left: 0;
-        right: 0;
-        top: 4px;
-    }
-
-    .library[data-pulled="true"] .deckArt {
-        height: calc(var(--art-w) * 0.75);
-        left: 50%;
-        top: 28px;
-        transform: translateX(-50%);
-        width: var(--art-w);
-    }
-
-    .library[data-pulled="true"] .deckBottom {
-        left: 8px;
-        right: 8px;
-        top: calc(28px + var(--art-w) * 0.75 + 4px);
         width: auto;
     }
 
@@ -685,31 +483,28 @@
         padding-top: 16px;
     }
 
-    .hint {
-        display: none;
+    .nav {
+        bottom: calc(env(safe-area-inset-bottom) + 16px);
     }
-}
 
-@keyframes deck-in {
-    from {
-        opacity: 0;
-        translate: 0 14px;
+    /* with a record out, just over the card */
+    .library[data-pulled="true"] .hint {
+        bottom: calc(100dvh - var(--header-height) - var(--stage) + 10px);
+        left: 50%;
+        max-width: calc(100vw - 2 * var(--gutter));
     }
-    to {
-        opacity: 1;
-        translate: 0 0;
+
+    .spot {
+        --spot: min(60vw, calc((100dvh - var(--header-height)) * 0.4));
+        left: calc(50vw - var(--spot) / 2);
+        top: calc(var(--header-height) + (100dvh - var(--header-height)) * 0.05);
     }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .deck,
-    .deck[data-state] {
-        animation: none;
-        transition: none;
-    }
-
     .card,
-    .hint {
+    .hint,
+    .loading {
         animation: none;
     }
 }
