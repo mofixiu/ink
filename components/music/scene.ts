@@ -8,11 +8,17 @@
 // off the platter again and the song stops: let go over the turntable and it plays on, anywhere
 // else and the disc goes home to its sleeve.
 //
+// The turntable's arm (tonearm.ts) is drawn here too, over the disc. While a song plays it sits on
+// the record and creeps in from the edge towards the label, as far as the song has got; otherwise
+// it rests. Pick it up and the song stops; put the needle down on the record and it plays from
+// there (nearer the label is later in the song).
+//
 // World units are CSS pixels at z = 0, with the origin in the middle of the window, so a DOM
 // rect maps straight onto the scene. React owns what's pulled out and what's on the turntable;
 // this only draws that and reports taps and drags back through `hooks`.
 import * as THREE from "three";
 import type { Release } from "@/lib/releases";
+import { FURTHEST, GRID, PIVOT, REST, angleAt, armCells, armHit, songAt } from "./tonearm";
 
 export type SceneState = {
   /** the record that's out of the grid, or null */
@@ -21,6 +27,11 @@ export type SceneState = {
   deck: number | null;
   /** the turntable is turning (a song is actually playing) */
   spinning: boolean;
+  /** how far through the song the needle is (0 the start, 1 the end) while one plays or is about
+   *  to; null with the arm at rest */
+  needle: number | null;
+  /** the song's length in seconds, so the needle creeps on between updates */
+  length: number;
 };
 
 export type SceneHooks = {
@@ -39,6 +50,13 @@ export type SceneHooks = {
   carry(carrying: boolean, overDeck: boolean, fromDeck: boolean): void;
   /** a tap on the turntable while a record is out but already playing there */
   deckTap(): void;
+  /** the arm was picked up: the needle comes off the record, so the song stops */
+  armLift(): void;
+  /** the arm was let go with its needle `at` of the way through the song (it plays from there), or
+   *  off the record (null: it stays stopped and the arm goes back to rest) */
+  armDrop(at: number | null): void;
+  /** the arm is held or not, and where its needle would land in the song (null: off the record) */
+  arm(held: boolean, at: number | null): void;
   /** every cover is in: the flat ones underneath can go */
   ready(): void;
   /** the browser took the 3D away (e.g. a phone backgrounding the tab): show the flat covers */
@@ -68,6 +86,10 @@ const PEEK_HOVER = 0.11;
 // Where the platter is on record-player.png (512×384), and the record's radius on it.
 const PLATTER = { x: 196 / 512, y: 204 / 384, r: 117 / 512 };
 const CARRY_Z = 140;
+// the arm's sheet: just above the disc on the platter (z = 6), under a disc being carried
+const ARM_Z = 10;
+// how quickly the arm swings to where it's going (per second): about half a second across
+const ARM_SWING = 6;
 const SPIN = 3.6; // rad/s, a little faster than 33⅓ so the label reads as turning
 const COVER_CELLS = 160; // the covers are 160 cells across; the reveal counts up to it
 
@@ -270,8 +292,9 @@ type Press = {
   id: number;
   x: number;
   y: number;
-  /** what a drag from here picks up: the disc of the record that's out, the one on the turntable, or nothing */
-  from: "sleeve" | "deck" | null;
+  /** what a drag from here picks up: the disc of the record that's out, the one on the turntable,
+   *  the turntable's arm, or nothing */
+  from: "sleeve" | "deck" | "arm" | null;
   /** the record under it, for a tap */
   target: number | null;
   touch: boolean;
@@ -364,6 +387,8 @@ export class LibraryScene {
   private overDeck = false;
   /** the turntable's own button, which gets the presses on its disc while no record is out */
   private readonly deckButton: HTMLButtonElement | null;
+  /** the turntable tile's styles, live: what's drawn on it fades in and out with it */
+  private readonly deckStyle: CSSStyleDeclaration | null;
   /** a drag that began on that button ends in a click on it, which isn't a tap */
   private swallowClickUntil = 0;
   private contextLost = false;
@@ -379,6 +404,23 @@ export class LibraryScene {
   // costs nothing. `dirty` forces the next frame (a texture arrived, the window changed size).
   private dirty = true;
   private lastFrameKey = NaN;
+
+  // The arm: drawn cell by cell on a canvas the size of the record player's pixel grid, on a sheet
+  // laid exactly over the picture.
+  private readonly armDraw: CanvasRenderingContext2D;
+  private readonly armTexture: THREE.CanvasTexture;
+  private readonly armMat: THREE.MeshBasicMaterial;
+  private readonly armSheet: THREE.Mesh;
+  private armAngle = REST;
+  private armDrawn = "";
+  /** the arm in hand, and the pointer's angle round the pivot at its last move */
+  private armHeld: { pointer: number } | null = null;
+  /** what React was last told about the arm */
+  private armTold: { held: boolean; at: number | null } = { held: false, at: null };
+  /** let go on the record: it stays where it was put while the song starts up from there */
+  private armSettle: { angle: number; until: number } | null = null;
+  /** when the needle's place in the song last came from React */
+  private needleSince = performance.now();
 
   // scratch objects, reused every frame
   private readonly v = new THREE.Vector3();
@@ -407,6 +449,19 @@ export class LibraryScene {
     this.geometries.push(body, face, disc);
     const shine = shineTexture();
     this.textures.push(shine);
+
+    const { c: armCanvas, g: armDraw } = canvas2d(GRID.cols, GRID.rows);
+    this.armDraw = armDraw;
+    this.armTexture = pixelTexture(armCanvas);
+    this.armTexture.minFilter = THREE.NearestFilter;
+    this.armTexture.generateMipmaps = false;
+    this.textures.push(this.armTexture);
+    const sheet = new THREE.PlaneGeometry(1, 1);
+    this.geometries.push(sheet);
+    this.armMat = new THREE.MeshBasicMaterial({ map: this.armTexture, transparent: true, depthWrite: false });
+    this.armSheet = new THREE.Mesh(sheet, this.armMat);
+    this.armSheet.visible = false;
+    this.scene.add(this.armSheet);
 
     const font = getComputedStyle(document.body).fontFamily || "monospace";
     const loader = new THREE.ImageLoader();
@@ -477,6 +532,8 @@ export class LibraryScene {
     // With no record out the stage stands aside, and the turntable's own button gets the presses:
     // one on its disc can pick it up.
     this.deckButton = el.deckArt.closest("button");
+    const tile = el.deckArt.closest("[data-state]");
+    this.deckStyle = tile ? getComputedStyle(tile) : null;
     this.deckButton?.addEventListener("pointerdown", this.onDeckDown);
     this.deckButton?.addEventListener("pointermove", this.onMove);
     this.deckButton?.addEventListener("pointerup", this.onUp);
@@ -502,6 +559,9 @@ export class LibraryScene {
       if (this.down) this.down.from = null;
       this.endCarry("silent");
     }
+    if (next.needle !== prev.needle || next.spinning !== prev.spinning) this.needleSince = performance.now();
+    // the song has started from where the needle was put down: the arm follows it from here
+    if (next.needle !== null) this.armSettle = null;
   }
 
   /** The pointer is over a cover in the grid (px, py from -0.5 to 0.5 across it). */
@@ -539,6 +599,7 @@ export class LibraryScene {
       record.vinylMat.dispose();
       record.shineMat.dispose();
     }
+    this.armMat.dispose();
     for (const geometry of this.geometries) geometry.dispose();
     for (const texture of this.textures) texture.dispose();
     this.renderer.dispose();
@@ -668,6 +729,21 @@ export class LibraryScene {
     return art.width > 0 && x > art.left - pad && x < art.right + pad && y > art.top - pad && y < art.bottom + pad;
   }
 
+  /** On the turntable's arm, while it's drawn here. A finger gets a margin round it. */
+  private onArm(x: number, y: number, touch: boolean) {
+    if (!this.armSheet.visible || this.contextLost) return false;
+    const art = this.el.deckArt.getBoundingClientRect();
+    if (!art.width) return false;
+    const cell = art.width / GRID.cols;
+    return armHit(this.armAngle, ((x - art.left) / art.width) * GRID.cols, ((y - art.top) / art.height) * GRID.rows, (touch ? 14 : 4) / cell);
+  }
+
+  /** The pointer's angle round the arm's pivot, on screen. */
+  private aroundPivot(x: number, y: number) {
+    const art = this.el.deckArt.getBoundingClientRect();
+    return Math.atan2(y - (art.top + (PIVOT.y / GRID.rows) * art.height), x - (art.left + (PIVOT.x / GRID.cols) * art.width));
+  }
+
   /** Follow a press: its moves and its let-go come to `via` wherever the pointer goes. */
   private press(event: PointerEvent, how: Omit<Press, "id" | "x" | "y">) {
     this.down = { id: event.pointerId, x: event.clientX, y: event.clientY, ...how };
@@ -684,6 +760,12 @@ export class LibraryScene {
     if (pulled === null || (event.pointerType === "mouse" && event.button !== 0)) return;
     if (this.down) return; // a second finger while one is already down
     const touch = event.pointerType !== "mouse";
+    // on the turntable's arm, which lies over the disc: a drag swings it (a tap is a tap on the
+    // turntable)
+    if (this.onArm(event.clientX, event.clientY, touch)) {
+      this.press(event, { from: "arm", target: null, touch, via: "stage" });
+      return;
+    }
     // on the disc on the turntable: a drag picks it up off it (a tap still plays or pauses)
     if (this.onDeckDisc(event.clientX, event.clientY, touch)) {
       this.press(event, { from: "deck", target: null, touch, via: "stage" });
@@ -695,11 +777,15 @@ export class LibraryScene {
     this.press(event, { from: onPulled ? "sleeve" : null, target: onPulled ? pulled : hit, touch, via: "stage" });
   };
 
-  // With no record out, a press on the disc on the turntable comes through the turntable's own
-  // button. Anywhere else on the button is a tap, which its click handles.
+  // With no record out, a press on the turntable's arm or on its disc comes through the turntable's
+  // own button. Anywhere else on the button is a tap, which its click handles.
   private readonly onDeckDown = (event: PointerEvent) => {
     if (this.state.pulled !== null || this.down || (event.pointerType === "mouse" && event.button !== 0)) return;
     const touch = event.pointerType !== "mouse";
+    if (this.onArm(event.clientX, event.clientY, touch)) {
+      this.press(event, { from: "arm", target: null, touch, via: "deck" });
+      return;
+    }
     if (!this.onDeckDisc(event.clientX, event.clientY, touch)) return;
     this.press(event, { from: "deck", target: null, touch, via: "deck" });
   };
@@ -711,15 +797,15 @@ export class LibraryScene {
     if (!down) {
       // hovering: the cursor says what a press would do
       if (event.pointerType !== "mouse") return;
-      const onDisc = this.onDeckDisc(event.clientX, event.clientY, false);
+      const grabbable = this.onArm(event.clientX, event.clientY, false) || this.onDeckDisc(event.clientX, event.clientY, false);
       if (event.currentTarget === this.deckButton) {
-        if (this.deckButton && pulled === null) this.deckButton.style.cursor = onDisc ? "grab" : "";
+        if (this.deckButton && pulled === null) this.deckButton.style.cursor = grabbable ? "grab" : "";
         return;
       }
       if (pulled === null) return;
       const hit = this.pick(event.clientX, event.clientY);
       const onPulled = hit === pulled || this.nearPulled(event.clientX, event.clientY, false);
-      this.el.stage.style.cursor = onDisc
+      this.el.stage.style.cursor = grabbable
         ? "grab"
         : onPulled
           ? deck === pulled
@@ -731,6 +817,11 @@ export class LibraryScene {
       return;
     }
     const moved = Math.hypot(event.clientX - down.x, event.clientY - down.y);
+    if (down.from === "arm") {
+      if (!this.armHeld && moved > (down.touch ? 4 : 3)) this.holdArm(down);
+      if (this.armHeld) this.swingArm(event.clientX, event.clientY);
+      return;
+    }
     if (!this.carried && moved > (down.touch ? 4 : 6)) {
       if (down.from === "sleeve" && pulled !== null && deck !== pulled) this.startCarry(pulled, "sleeve", down);
       else if (down.from === "deck" && deck !== null) this.startCarry(deck, "deck", down);
@@ -777,6 +868,55 @@ export class LibraryScene {
     } else this.hooks.carry(true, false, false);
   }
 
+  // The arm picked up: the needle comes off the record and the song stops. It turns round its pivot
+  // with the pointer, from where it was (so it doesn't jump to the pointer).
+  private holdArm(down: Press) {
+    this.armSettle = null;
+    this.armHeld = { pointer: this.aroundPivot(down.x, down.y) };
+    const layer = down.via === "deck" ? this.deckButton : this.el.stage;
+    if (layer) layer.style.cursor = "grabbing";
+    this.hooks.armLift();
+    this.tellArm();
+    navigator.vibrate?.(8);
+  }
+
+  private swingArm(x: number, y: number) {
+    const held = this.armHeld;
+    if (!held) return;
+    const pointer = this.aroundPivot(x, y);
+    // by however far the pointer went round, the short way (so passing ±180° doesn't flip it)
+    const turn = Math.atan2(Math.sin(pointer - held.pointer), Math.cos(pointer - held.pointer));
+    held.pointer = pointer;
+    this.armAngle = THREE.MathUtils.clamp(this.armAngle + turn, REST, FURTHEST);
+    this.tellArm();
+  }
+
+  // React shows where the needle would land, to the hundredth of the song, so only changes go back
+  private tellArm() {
+    const held = this.armHeld !== null;
+    const at = held ? songAt(this.armAngle) : null;
+    const rounded = at === null ? null : Math.round(at * 100) / 100;
+    if (held === this.armTold.held && rounded === this.armTold.at) return;
+    this.armTold = { held, at: rounded };
+    this.hooks.arm(held, rounded);
+  }
+
+  // Let go: with the needle on a record, the song plays from there; anywhere else it stays stopped
+  // and the arm swings back to rest. `cancelled`: taken away mid-drag, so it goes back to rest too.
+  private letGoArm(cancelled: boolean) {
+    if (!this.armHeld) return;
+    this.armHeld = null;
+    this.el.stage.style.cursor = "";
+    if (this.deckButton) this.deckButton.style.cursor = "";
+    const at = cancelled ? null : songAt(this.armAngle);
+    if (at !== null && this.state.deck !== null) {
+      this.armSettle = { angle: this.armAngle, until: performance.now() + 800 };
+      navigator.vibrate?.(16);
+    }
+    this.tellArm();
+    if (!cancelled) this.hooks.armDrop(at);
+  }
+
   private readonly onUp = (event: PointerEvent) => {
     const down = this.down;
     if (!down || event.pointerId !== down.id) return;
@@ -785,6 +925,12 @@ export class LibraryScene {
       (down.via === "deck" ? this.deckButton : this.el.stage)?.releasePointerCapture(event.pointerId);
     } catch {
       // it wasn't captured
+    }
+    if (this.armHeld) {
+      // the turntable's button takes this let-go as a click, and a click there plays or pauses
+      if (down.via === "deck") this.swallowClickUntil = performance.now() + 400;
+      this.letGoArm(false);
+      return;
     }
     if (this.carried) {
       const { touch } = down;
@@ -835,8 +981,10 @@ export class LibraryScene {
   private readonly onCancel = (event: PointerEvent) => {
     if (!this.down || event.pointerId !== this.down.id) return;
     this.down = null;
-    // taken away mid-drag (by the browser, or the phone): the disc goes back where it came from
+    // taken away mid-drag (by the browser, or the phone): the disc goes back where it came from,
+    // and the arm to rest
     if (this.carried) this.endCarry("silent");
+    this.letGoArm(true);
   };
 
   private readonly onDeckClick = (event: MouseEvent) => {
@@ -862,6 +1010,34 @@ export class LibraryScene {
     else if (outcome === "deck") this.hooks.drop(carried.index);
   }
 
+  /** Where the arm is going: on the record at the song's place while one plays, otherwise to rest. */
+  private armTarget(now: number) {
+    if (this.armSettle) {
+      if (now < this.armSettle.until) return this.armSettle.angle;
+      this.armSettle = null;
+    }
+    const { needle, spinning, length } = this.state;
+    if (needle === null) return REST;
+    // it creeps on between React's updates, which come a few times a second
+    return angleAt(needle + (spinning ? Math.max(0, now - this.needleSince) / 1000 / Math.max(1, length) : 0));
+  }
+
+  // Redraws the arm's canvas, but only when a cell of it has changed.
+  private drawArm(lifted: boolean) {
+    const cells = armCells(this.armAngle, lifted);
+    let key = lifted ? "^" : "";
+    for (const { x, y } of cells) key += `${x},${y};`;
+    if (key === this.armDrawn) return;
+    this.armDrawn = key;
+    const image = this.armDraw.createImageData(GRID.cols, GRID.rows);
+    for (const { x, y, rgba } of cells) {
+      if (x >= 0 && y >= 0 && x < GRID.cols && y < GRID.rows) image.data.set(rgba, (y * GRID.cols + x) * 4);
+    }
+    this.armDraw.putImageData(image, 0, 0);
+    this.armTexture.needsUpdate = true;
+    this.dirty = true;
+  }
+
   private readonly frame = (now: number) => {
     const dt = Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
@@ -870,6 +1046,8 @@ export class LibraryScene {
     const spot = this.boxOf(this.el.spot);
     const spotSize = Math.max(40, Math.min(spot.w, spot.h));
     const platter = this.platter();
+    // the tile steps in and out of its corner on a phone: the disc on it and its arm go with it
+    const deckOpacity = Number(this.deckStyle?.opacity ?? 1);
     const { compact } = this;
 
     for (const record of this.records) {
@@ -971,10 +1149,31 @@ export class LibraryScene {
         record.disc.scale.setScalar(record.from.s + (wantScale - record.from.s) * b);
       }
       record.disc.visible = record.loaded && (mode !== "sleeve" || ((record.peek > 0.004 || record.blend < 1) && record.fade < 0.99));
+      record.vinylMat.opacity = mode === "deck" ? deckOpacity : 1;
+      record.shineMat.opacity = record.vinylMat.opacity;
 
       // the platter spins up and runs down like a real one
       record.spinRate = THREE.MathUtils.damp(record.spinRate, mode === "deck" && spinning ? SPIN : 0, mode === "deck" && spinning ? 2.4 : 1.6, dt);
       record.spinner.rotation.z -= record.spinRate * dt;
+    }
+
+    // the arm: in the hand, or swinging to where it's going and then following the song
+    const armTo = this.armTarget(now);
+    if (!this.armHeld) {
+      this.armAngle = reduced ? armTo : THREE.MathUtils.damp(this.armAngle, armTo, ARM_SWING, dt);
+      if (Math.abs(this.armAngle - armTo) < 0.001) this.armAngle = armTo;
+    }
+    const art = platter.rect;
+    this.armMat.opacity = deckOpacity;
+    this.armSheet.visible = this.readyFired && art.width > 0 && deckOpacity > 0;
+    if (this.armSheet.visible) {
+      // the sheet covers the picture exactly, at its height above the page
+      const topLeft = this.screenToWorld(art.left, art.top, ARM_Z, this.snap);
+      const bottomRight = this.screenToWorld(art.right, art.bottom, ARM_Z, this.v);
+      this.armSheet.position.set((topLeft.x + bottomRight.x) / 2, (topLeft.y + bottomRight.y) / 2, ARM_Z);
+      this.armSheet.scale.set(bottomRight.x - topLeft.x, topLeft.y - bottomRight.y, 1);
+      // held, or on its way between rest and the record: the needle's up, and it casts a shadow
+      this.drawArm(this.armHeld !== null || Math.abs(this.armAngle - armTo) > 0.02);
     }
 
     // a rounded fingerprint of everything that moves; if it's the same as last frame, skip drawing
@@ -992,6 +1191,9 @@ export class LibraryScene {
       add(record.cells.value); add(record.faceMat.color.r * 100); add(record.faceMat.opacity * 100);
       add(root.visible ? 1 : 0); add(disc.visible ? 1 : 0);
     }
+    const sheet = this.armSheet;
+    add(sheet.position.x); add(sheet.position.y); add(sheet.scale.x); add(sheet.scale.y); add(sheet.visible ? 1 : 0);
+    add(deckOpacity * 100);
     if (this.dirty || key !== this.lastFrameKey) {
       this.renderer.render(this.scene, this.camera);
       this.lastFrameKey = key;

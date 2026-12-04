@@ -6,12 +6,16 @@ import PixelButton from "@/components/PixelButton";
 import { clock, type Release } from "@/lib/releases";
 import Equalizer from "./Equalizer";
 import type { LibraryScene, SceneState } from "./scene";
+import TonearmAtRest from "./TonearmAtRest";
 import { usePreview } from "./usePreview";
 import styles from "./MusicLibrary.module.css";
 
 // The Music library: LEM.'s records laid out as on the Figma, each one a 3D record you can pull
 // out, with the turntable in the corner. Drag a record's disc onto the turntable (or press PLAY)
 // and a 30-second preview plays while it spins; drag it off again (or press EJECT) to take it off.
+// The turntable's arm moves too: it lies on the record while it plays, creeping in as the song
+// goes, and you can lift it off (the song stops) or put the needle down anywhere on the record
+// (it plays from there).
 //
 // The grid of cover buttons is the real page: it works with a keyboard and a screen reader, and
 // it's what shows if the browser can't draw 3D. The 3D records (scene.ts) sit over the buttons.
@@ -33,6 +37,8 @@ export default function MusicLibrary({ releases }: { releases: Release[] }) {
   const [track, setTrack] = useState(0);
   const [view, setView] = useState<View>("flat");
   const [carry, setCarry] = useState({ carrying: false, over: false, fromDeck: false });
+  // the turntable's arm in someone's hand, and where its needle would land in the song
+  const [arm, setArm] = useState<{ held: boolean; at: number | null }>({ held: false, at: null });
   const player = usePreview();
 
   const record = pulled === null ? null : releases[pulled];
@@ -40,6 +46,9 @@ export default function MusicLibrary({ releases }: { releases: Release[] }) {
   const deckTrack = onDeck ? onDeck.tracks[track] : null;
   const spinning = player.playing;
   const thisOnDeck = pulled !== null && deck === pulled;
+  // the needle's on the record while a song plays (or is starting), as far in as the song has got
+  const needle = deck !== null && (player.playing || player.loading) && !player.failed ? Math.min(1, player.time / Math.max(1, player.duration)) : null;
+  const length = player.duration;
 
   // Puts a record on the turntable and plays one of its songs (its chosen one by default).
   function playOn(index: number, which = releases[index].play) {
@@ -88,9 +97,18 @@ export default function MusicLibrary({ releases }: { releases: Release[] }) {
     else if (player.src) player.play(player.src);
   });
   const onSceneCarry = useEffectEvent((carrying: boolean, over: boolean, fromDeck: boolean) => setCarry({ carrying, over, fromDeck }));
+  // The arm picked up: the needle comes off the record. Put down on it, the song plays from there
+  // (nearer the label is later in it); let go anywhere else and it stays stopped.
+  const onSceneArmLift = useEffectEvent(() => player.pause());
+  const onSceneArmDrop = useEffectEvent((at: number | null) => {
+    if (at === null || deck === null) return;
+    const src = player.src ?? releases[deck].tracks[track]?.preview;
+    if (src) player.play(src, at);
+  });
+  const onSceneArm = useEffectEvent((held: boolean, at: number | null) => setArm({ held, at }));
   const onSceneReady = useEffectEvent(() => setView("3d"));
   const onSceneLost = useEffectEvent(() => setView("flat"));
-  const sceneState = useEffectEvent((): SceneState => ({ pulled, deck, spinning }));
+  const sceneState = useEffectEvent((): SceneState => ({ pulled, deck, spinning, needle, length }));
 
   useEffect(() => {
     let scene: LibraryScene | null = null;
@@ -113,6 +131,9 @@ export default function MusicLibrary({ releases }: { releases: Release[] }) {
             lift: onSceneLift,
             land: onSceneLand,
             deckTap: onSceneDeckTap,
+            armLift: onSceneArmLift,
+            armDrop: onSceneArmDrop,
+            arm: onSceneArm,
             carry: onSceneCarry,
             ready: onSceneReady,
             lost: onSceneLost,
@@ -131,12 +152,13 @@ export default function MusicLibrary({ releases }: { releases: Release[] }) {
       setView("flat");
       // leaving mid-drag mustn't leave the card faded and untappable when you come back
       setCarry({ carrying: false, over: false, fromDeck: false });
+      setArm({ held: false, at: null });
     };
   }, [releases]);
 
   useEffect(() => {
-    sceneRef.current?.update({ pulled, deck, spinning });
-  }, [pulled, deck, spinning]);
+    sceneRef.current?.update({ pulled, deck, spinning, needle, length });
+  }, [pulled, deck, spinning, needle, length]);
 
   // ---------- while a record is out ----------
   useEffect(() => {
@@ -193,8 +215,17 @@ export default function MusicLibrary({ releases }: { releases: Release[] }) {
       : deck !== null
         ? "playing"
         : "idle";
+  // the arm in hand: what letting go of it does
+  const armLabel = !arm.held
+    ? null
+    : deck === null
+      ? "No record on"
+      : arm.at === null
+        ? "Let go to stop"
+        : `Play from ${clock(arm.at * player.duration)}`;
   const deckLabel =
-    deckState === "over"
+    armLabel ??
+    (deckState === "over"
       ? "Let go to play"
       : liftedAway
         ? "Let go to stop"
@@ -208,7 +239,9 @@ export default function MusicLibrary({ releases }: { releases: Release[] }) {
               : player.playing
                 ? "Now playing"
                 : "Paused"
-          : "Turntable";
+          : "Turntable");
+  // with nothing out and nothing on it, the turntable does nothing when pressed (its arm still moves)
+  const deckIdle = pulled === null && deck === null;
   const progress = thisOnDeck ? Math.min(1, player.time / Math.max(1, player.duration)) : 0;
 
   return (
@@ -239,15 +272,21 @@ export default function MusicLibrary({ releases }: { releases: Release[] }) {
         ))}
       </ul>
 
-      <div className={styles.deck} data-state={deckState}>
+      <div className={styles.deck} data-state={deckState} data-arm={arm.held ? "held" : undefined}>
         <p className={styles.deckTop}>
           <span className={styles.deckLabel}>{deckLabel}</span>
           <Equalizer className={styles.meter} analyser={player.analyser} playing={player.playing} />
         </p>
+        {/* Not `disabled` when idle, but marked so: a disabled button gets no presses, and the scene
+            needs them to swing the arm. */}
         <button
           type="button"
           className={styles.deckArt}
-          onClick={() => (pulled !== null && deck !== pulled ? playOn(pulled) : toggleDeck())}
+          onClick={() => {
+            if (deckIdle) return;
+            if (pulled !== null && deck !== pulled) playOn(pulled);
+            else toggleDeck();
+          }}
           aria-label={
             pulled !== null && deck !== pulled
               ? `Put ${releases[pulled].title} on the turntable`
@@ -255,9 +294,11 @@ export default function MusicLibrary({ releases }: { releases: Release[] }) {
                 ? `${player.playing ? "Pause" : "Play"} ${deckTrack.title}`
                 : "Turntable"
           }
-          disabled={pulled === null && deck === null}
+          aria-disabled={deckIdle || undefined}
+          tabIndex={deckIdle ? -1 : undefined}
         >
           <Image ref={deckArtRef} src="/ui/record-player.png" alt="" width={272} height={204} unoptimized draggable={false} />
+          <TonearmAtRest className={styles.deckArm} />
         </button>
         {deckTrack && onDeck && (
           <p className={styles.deckBottom}>

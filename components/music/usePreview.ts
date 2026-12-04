@@ -81,15 +81,27 @@ export function usePreview() {
     }
   }, []);
 
+  // `from`: where in the song to start, as a share of it (where the turntable's needle was put down)
   const play = useCallback(
-    (src: string) => {
+    (src: string, from?: number) => {
       const a = element();
       connect(a);
       const mine = ++attempt.current;
       if (a.getAttribute("src") !== src) {
         a.src = src;
-        setState((s) => ({ ...s, src, time: 0, duration: 30 }));
-      } else if (a.ended) a.currentTime = 0;
+        setState((s) => ({ ...s, src, time: 0, duration: IDLE.duration }));
+      } else if (a.ended && from === undefined) a.currentTime = 0;
+      if (from !== undefined) {
+        // before the song has loaded its length isn't known yet: the previews are all 30 seconds
+        const length = Number.isFinite(a.duration) && a.duration > 0 ? a.duration : IDLE.duration;
+        const time = Math.min(Math.max(0, from), 0.995) * length;
+        try {
+          a.currentTime = time;
+        } catch {
+          // a browser that can't be told where to start before the song loads: it starts at the top
+        }
+        setState((s) => ({ ...s, time }));
+      }
       setState((s) => ({ ...s, loading: true, failed: false }));
       a.play().catch((error: unknown) => {
         // A newer play(), a pause or another song cut this one short: that isn't a failure.

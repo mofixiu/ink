@@ -137,6 +137,11 @@
     visibility: hidden;
 }
 
+/* unless its arm is in someone's hand: then it says what letting go will do */
+.deck[data-arm="held"] .deckTop {
+    visibility: visible;
+}
+
 .deck[data-state="ready"] .deckLabel,
 .deck[data-state="over"] .deckLabel {
     animation: blink 700ms steps(1, end) infinite;
@@ -161,14 +166,27 @@
     width: calc(var(--deck-w) * 0.476);
 }
 
-.deckArt:disabled {
+.deckArt[aria-disabled="true"] {
     cursor: default;
 }
 
-/* With no record out, a drag that starts on the disc on the turntable picks it up (scene.ts), so a
-   finger there mustn't scroll the page instead. */
-.library[data-view="3d"] .deck[data-state="playing"] .deckArt {
+/* With no record out, a drag that starts on the turntable's arm swings it, and one on its disc picks
+   the disc up (scene.ts), so a finger there mustn't scroll the page instead. */
+.library[data-view="3d"] .deckArt {
     touch-action: none;
+}
+
+/* the arm at rest (TonearmAtRest.tsx), over the picture in its pixels, till the 3D scene draws it */
+.deckArm {
+    height: 100%;
+    inset: 0;
+    pointer-events: none;
+    position: absolute;
+    width: 100%;
+}
+
+.library[data-view="3d"] .deckArm {
+    visibility: hidden;
 }
 
 .deckArt img {
