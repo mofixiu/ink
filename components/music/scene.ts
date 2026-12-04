@@ -4,7 +4,9 @@
 // real record over each button (a sleeve with the cover on it and a disc inside), locked to where
 // the button is on screen, so scrolling and resizing just work. Pull one out and it flies to the
 // spot the page marks for it, turning over on the way; its disc slides out of the sleeve; drag the
-// disc onto the turntable and it lands on the platter and spins while the song plays.
+// disc onto the turntable and it lands on the platter and spins while the song plays. Pick it up
+// off the platter again and the song stops: let go over the turntable and it plays on, anywhere
+// else and the disc goes home to its sleeve.
 //
 // World units are CSS pixels at z = 0, with the origin in the middle of the window, so a DOM
 // rect maps straight onto the scene. React owns what's pulled out and what's on the turntable;
@@ -28,8 +30,13 @@ export type SceneHooks = {
   putBack(): void;
   /** the pulled record's disc was let go over the turntable */
   drop(index: number): void;
-  /** the disc is being carried, and whether it's over the turntable */
-  carry(carrying: boolean, overDeck: boolean): void;
+  /** the disc on the turntable was picked up off it: the needle lifts, so the song stops */
+  lift(): void;
+  /** the disc picked up off the turntable was let go: back over the turntable (it plays on) or
+   *  anywhere else (it goes home to its sleeve) */
+  land(onDeck: boolean): void;
+  /** a disc is being carried, whether it's over the turntable, and whether it came off it */
+  carry(carrying: boolean, overDeck: boolean, fromDeck: boolean): void;
   /** a tap on the turntable while a record is out but already playing there */
   deckTap(): void;
   /** every cover is in: the flat ones underneath can go */
@@ -258,6 +265,20 @@ type DiscMode = "sleeve" | "carry" | "deck";
 
 type Pose = { p: THREE.Vector3; q: THREE.Quaternion; s: number };
 
+// a press being followed
+type Press = {
+  id: number;
+  x: number;
+  y: number;
+  /** what a drag from here picks up: the disc of the record that's out, the one on the turntable, or nothing */
+  from: "sleeve" | "deck" | null;
+  /** the record under it, for a tap */
+  target: number | null;
+  touch: boolean;
+  /** what caught it: the stage (while a record is out) or the turntable's own button (while none is) */
+  via: "stage" | "deck";
+};
+
 class Record {
   readonly root = new THREE.Group();
   readonly sleeve: THREE.Mesh;
@@ -335,11 +356,17 @@ export class LibraryScene {
   private loadedCount = 0;
   private readyFired = false;
   // the one pointer being followed; a second finger is ignored until it lets go
-  private down: { id: number; x: number; y: number; onPulled: boolean; target: number | null; touch: boolean } | null = null;
+  private down: Press | null = null;
   private readonly sized = new ResizeObserver(() => this.resize());
   private compact = false;
-  private carrying = false;
+  /** the disc in hand, and where it was picked up from */
+  private carried: { index: number; from: "sleeve" | "deck" } | null = null;
   private overDeck = false;
+  /** the turntable's own button, which gets the presses on its disc while no record is out */
+  private readonly deckButton: HTMLButtonElement | null;
+  /** a drag that began on that button ends in a click on it, which isn't a tap */
+  private swallowClickUntil = 0;
+  private contextLost = false;
   private readonly carryAt = new THREE.Vector3();
   private readonly carryVel = new THREE.Vector2();
   /** from the pointer to the carried disc's centre, on screen */
@@ -447,6 +474,14 @@ export class LibraryScene {
     el.stage.addEventListener("pointerup", this.onUp);
     el.stage.addEventListener("pointercancel", this.onCancel);
     el.stage.addEventListener("touchend", this.onTouchEnd, { passive: false });
+    // With no record out the stage stands aside, and the turntable's own button gets the presses:
+    // one on its disc can pick it up.
+    this.deckButton = el.deckArt.closest("button");
+    this.deckButton?.addEventListener("pointerdown", this.onDeckDown);
+    this.deckButton?.addEventListener("pointermove", this.onMove);
+    this.deckButton?.addEventListener("pointerup", this.onUp);
+    this.deckButton?.addEventListener("pointercancel", this.onCancel);
+    this.deckButton?.addEventListener("click", this.onDeckClick, true);
     el.canvas.addEventListener("webglcontextlost", this.onLost);
     el.canvas.addEventListener("webglcontextrestored", this.onRestored);
     this.renderer.setAnimationLoop(this.frame);
@@ -461,7 +496,12 @@ export class LibraryScene {
       // a quick re-sharpen as it comes out
       if (record?.loaded && !this.reduced.matches) record.reveal = Math.min(record.reveal, 0.45);
     }
-    if (next.pulled === null && this.carrying) this.endCarry(false);
+    // What's out or what's on the turntable changed mid-drag (a key press, say): the drag's over,
+    // the disc goes back where it came from, and this press picks nothing else up.
+    if (this.carried && (next.pulled !== prev.pulled || next.deck !== prev.deck)) {
+      if (this.down) this.down.from = null;
+      this.endCarry("silent");
+    }
   }
 
   /** The pointer is over a cover in the grid (px, py from -0.5 to 0.5 across it). */
@@ -484,6 +524,12 @@ export class LibraryScene {
     this.el.stage.removeEventListener("pointerup", this.onUp);
     this.el.stage.removeEventListener("pointercancel", this.onCancel);
     this.el.stage.removeEventListener("touchend", this.onTouchEnd);
+    this.deckButton?.removeEventListener("pointerdown", this.onDeckDown);
+    this.deckButton?.removeEventListener("pointermove", this.onMove);
+    this.deckButton?.removeEventListener("pointerup", this.onUp);
+    this.deckButton?.removeEventListener("pointercancel", this.onCancel);
+    this.deckButton?.removeEventListener("click", this.onDeckClick, true);
+    if (this.deckButton) this.deckButton.style.cursor = "";
     this.el.canvas.removeEventListener("webglcontextlost", this.onLost);
     this.el.canvas.removeEventListener("webglcontextrestored", this.onRestored);
     for (const record of this.records) {
@@ -506,10 +552,12 @@ export class LibraryScene {
 
   private readonly onLost = (event: Event) => {
     event.preventDefault(); // ask for it back
+    this.contextLost = true;
     this.hooks.lost();
   };
 
   private readonly onRestored = () => {
+    this.contextLost = false;
     this.dirty = true;
     this.hooks.ready();
   };
@@ -604,21 +652,56 @@ export class LibraryScene {
     return hit ? (hit.object.userData.record as number) : null;
   }
 
+  /** On the disc that's on the turntable. A finger gets a margin round it. */
+  private onDeckDisc(x: number, y: number, touch: boolean) {
+    const { deck } = this.state;
+    const record = deck === null ? null : this.records[deck];
+    // only while it's drawn there: not before the covers are in, or with the 3D gone
+    if (!record?.loaded || record.mode !== "deck" || !this.readyFired || this.contextLost) return false;
+    const { sx, sy, sr, rect } = this.platter();
+    return rect.width > 0 && Math.hypot(x - sx, y - sy) < sr + (touch ? 14 : 2);
+  }
+
+  /** On the turntable's picture, give or take `pad`. */
+  private overDeckArt(x: number, y: number, pad: number) {
+    const art = this.el.deckArt.getBoundingClientRect();
+    return art.width > 0 && x > art.left - pad && x < art.right + pad && y > art.top - pad && y < art.bottom + pad;
+  }
+
+  /** Follow a press: its moves and its let-go come to `via` wherever the pointer goes. */
+  private press(event: PointerEvent, how: Omit<Press, "id" | "x" | "y">) {
+    this.down = { id: event.pointerId, x: event.clientX, y: event.clientY, ...how };
+    this.lastMove = { x: event.clientX, y: event.clientY, t: performance.now() };
+    try {
+      (how.via === "deck" ? this.deckButton : this.el.stage)?.setPointerCapture(event.pointerId);
+    } catch {
+      // the pointer has already gone; its move and up events still come here
+    }
+  }
+
   private readonly onDown = (event: PointerEvent) => {
     const { pulled } = this.state;
     if (pulled === null || (event.pointerType === "mouse" && event.button !== 0)) return;
     if (this.down) return; // a second finger while one is already down
     const touch = event.pointerType !== "mouse";
+    // on the disc on the turntable: a drag picks it up off it (a tap still plays or pauses)
+    if (this.onDeckDisc(event.clientX, event.clientY, touch)) {
+      this.press(event, { from: "deck", target: null, touch, via: "stage" });
+      return;
+    }
     const hit = this.pick(event.clientX, event.clientY);
     // near the record that's out counts as on it, so a thumb doesn't pull out the one behind
     const onPulled = hit === pulled || this.nearPulled(event.clientX, event.clientY, touch);
-    this.down = { id: event.pointerId, x: event.clientX, y: event.clientY, onPulled, target: onPulled ? pulled : hit, touch };
-    this.lastMove = { x: event.clientX, y: event.clientY, t: performance.now() };
-    try {
-      this.el.stage.setPointerCapture(event.pointerId);
-    } catch {
-      // the pointer has already gone; its move and up events still come here
-    }
+    this.press(event, { from: onPulled ? "sleeve" : null, target: onPulled ? pulled : hit, touch, via: "stage" });
+  };
+
+  // With no record out, a press on the disc on the turntable comes through the turntable's own
+  // button. Anywhere else on the button is a tap, which its click handles.
+  private readonly onDeckDown = (event: PointerEvent) => {
+    if (this.state.pulled !== null || this.down || (event.pointerType === "mouse" && event.button !== 0)) return;
+    const touch = event.pointerType !== "mouse";
+    if (!this.onDeckDisc(event.clientX, event.clientY, touch)) return;
+    this.press(event, { from: "deck", target: null, touch, via: "deck" });
   };
 
   private readonly onMove = (event: PointerEvent) => {
@@ -626,25 +709,34 @@ export class LibraryScene {
     const down = this.down;
     if (down && event.pointerId !== down.id) return;
     if (!down) {
-      // hovering while a record is out: the cursor says what a press would do
-      if (pulled === null || event.pointerType !== "mouse") return;
+      // hovering: the cursor says what a press would do
+      if (event.pointerType !== "mouse") return;
+      const onDisc = this.onDeckDisc(event.clientX, event.clientY, false);
+      if (event.currentTarget === this.deckButton) {
+        if (this.deckButton && pulled === null) this.deckButton.style.cursor = onDisc ? "grab" : "";
+        return;
+      }
+      if (pulled === null) return;
       const hit = this.pick(event.clientX, event.clientY);
       const onPulled = hit === pulled || this.nearPulled(event.clientX, event.clientY, false);
-      this.el.stage.style.cursor = onPulled ? (deck === pulled ? "default" : "grab") : hit !== null ? "pointer" : "zoom-out";
+      this.el.stage.style.cursor = onDisc
+        ? "grab"
+        : onPulled
+          ? deck === pulled
+            ? "default"
+            : "grab"
+          : hit !== null || this.overDeckArt(event.clientX, event.clientY, 0)
+            ? "pointer"
+            : "zoom-out";
       return;
     }
     const moved = Math.hypot(event.clientX - down.x, event.clientY - down.y);
-    if (!this.carrying && down.onPulled && pulled !== null && deck !== pulled && moved > (down.touch ? 4 : 6)) {
-      this.carrying = true;
-      this.el.stage.style.cursor = "grabbing";
-      // pick the disc up where it is, so it doesn't jump to the pointer: measured from where the
-      // press began, since a fast drag can be far from there by its first move event
-      const disc = this.discOnScreen(pulled);
-      this.grab.set(disc.x - down.x, disc.y - down.y);
-      this.carryVel.set(0, 0);
-      this.hooks.carry(true, false);
+    if (!this.carried && moved > (down.touch ? 4 : 6)) {
+      if (down.from === "sleeve" && pulled !== null && deck !== pulled) this.startCarry(pulled, "sleeve", down);
+      else if (down.from === "deck" && deck !== null) this.startCarry(deck, "deck", down);
     }
-    if (!this.carrying || pulled === null) return;
+    const carried = this.carried;
+    if (!carried) return;
     const now = performance.now();
     const dt = Math.max(1, now - this.lastMove.t);
     // smoothed, so the last stretch of a flick reads as a flick rather than one jittery step
@@ -654,7 +746,7 @@ export class LibraryScene {
     );
     this.lastMove = { x: event.clientX, y: event.clientY, t: now };
     // it eases to sit just above a finger, where the thumb doesn't hide it (and centred under a mouse)
-    const lift = down.touch ? Math.min(96, this.discOnScreen(pulled).r * 0.85) : 0;
+    const lift = down.touch ? Math.min(96, this.discOnScreen(carried.index).r * 0.85) : 0;
     this.grab.x += -this.grab.x * 0.2;
     this.grab.y += (-lift - this.grab.y) * 0.2;
     this.carryScreen.set(event.clientX + this.grab.x, event.clientY + this.grab.y);
@@ -662,22 +754,40 @@ export class LibraryScene {
     const over = this.isOverDeck(this.carryScreen.x, this.carryScreen.y, down.touch);
     if (over !== this.overDeck) {
       this.overDeck = over;
-      this.hooks.carry(true, over);
+      this.hooks.carry(true, over, carried.from === "deck");
       if (over) navigator.vibrate?.(8);
     }
   };
+
+  private startCarry(index: number, from: "sleeve" | "deck", down: Press) {
+    this.carried = { index, from };
+    const layer = down.via === "deck" ? this.deckButton : this.el.stage;
+    if (layer) layer.style.cursor = "grabbing";
+    // pick the disc up where it is, so it doesn't jump to the pointer: measured from where the
+    // press began, since a fast drag can be far from there by its first move event
+    const disc = this.discOnScreen(index);
+    this.grab.set(disc.x - down.x, disc.y - down.y);
+    this.carryVel.set(0, 0);
+    if (from === "deck") {
+      // lifted off the platter, still over the turntable: the needle comes up and the song stops
+      this.overDeck = true;
+      this.hooks.carry(true, true, true);
+      this.hooks.lift();
+      navigator.vibrate?.(8);
+    } else this.hooks.carry(true, false, false);
+  }
 
   private readonly onUp = (event: PointerEvent) => {
     const down = this.down;
     if (!down || event.pointerId !== down.id) return;
     this.down = null;
     try {
-      this.el.stage.releasePointerCapture(event.pointerId);
+      (down.via === "deck" ? this.deckButton : this.el.stage)?.releasePointerCapture(event.pointerId);
     } catch {
       // it wasn't captured
     }
-    if (this.carrying) {
-      const touch = down?.touch ?? false;
+    if (this.carried) {
+      const { touch } = down;
       // let go over the turntable, or flick the record towards it, and it lands
       let drop = this.isOverDeck(this.carryScreen.x, this.carryScreen.y, touch);
       const fresh = performance.now() - this.lastMove.t < 90;
@@ -692,9 +802,13 @@ export class LibraryScene {
           drop = this.isOverDeck(this.carryScreen.x + dx * d, this.carryScreen.y + dy * d, touch);
         }
       }
-      this.endCarry(drop);
+      // the turntable's button takes this let-go as a click, and a click there plays or pauses
+      if (down.via === "deck") this.swallowClickUntil = performance.now() + 400;
+      this.endCarry(drop ? "deck" : "away");
       return;
     }
+    // a tap on the turntable's own button: its click does what a tap there does
+    if (down.via === "deck") return;
     if (Math.hypot(event.clientX - down.x, event.clientY - down.y) > 10) return;
     // Buttons on the turntable's tile (Eject) sit under this layer: a tap on one presses it.
     const artButton = this.el.deckArt.closest("button");
@@ -708,9 +822,7 @@ export class LibraryScene {
       return;
     }
     // a tap on the turntable plays the record that's out (or pauses it if it's already on)
-    const art = this.el.deckArt.getBoundingClientRect();
-    const pad = down.touch ? 20 : 12;
-    if (art.width && event.clientX > art.left - pad && event.clientX < art.right + pad && event.clientY > art.top - pad && event.clientY < art.bottom + pad) {
+    if (this.overDeckArt(event.clientX, event.clientY, down.touch ? 20 : 12)) {
       const { pulled, deck } = this.state;
       if (pulled !== null && deck !== pulled) this.hooks.drop(pulled);
       else this.hooks.deckTap();
@@ -723,20 +835,31 @@ export class LibraryScene {
   private readonly onCancel = (event: PointerEvent) => {
     if (!this.down || event.pointerId !== this.down.id) return;
     this.down = null;
-    if (this.carrying) this.endCarry(false);
+    // taken away mid-drag (by the browser, or the phone): the disc goes back where it came from
+    if (this.carried) this.endCarry("silent");
   };
 
-  private endCarry(drop: boolean) {
-    const pulled = this.state.pulled;
-    this.carrying = false;
+  private readonly onDeckClick = (event: MouseEvent) => {
+    if (performance.now() > this.swallowClickUntil) return;
+    this.swallowClickUntil = 0;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
+  // "deck": let go over the turntable. "away": anywhere else. "silent": the drag was cut short, so
+  // the disc just goes back where it came from (one lifted off the turntable stays paused there).
+  private endCarry(outcome: "deck" | "away" | "silent") {
+    const carried = this.carried;
+    this.carried = null;
     this.overDeck = false;
     this.el.stage.style.cursor = "";
+    if (this.deckButton) this.deckButton.style.cursor = "";
     this.carryVel.set(0, 0);
-    this.hooks.carry(false, false);
-    if (drop && pulled !== null) {
-      navigator.vibrate?.(16);
-      this.hooks.drop(pulled);
-    }
+    this.hooks.carry(false, false, false);
+    if (!carried || outcome === "silent") return;
+    if (outcome === "deck") navigator.vibrate?.(16);
+    if (carried.from === "deck") this.hooks.land(outcome === "deck");
+    else if (outcome === "deck") this.hooks.drop(carried.index);
   }
 
   private readonly frame = (now: number) => {
@@ -802,7 +925,7 @@ export class LibraryScene {
       record.backMat.opacity = opacity;
 
       // the disc: in its sleeve, in your hand, or on the turntable
-      const mode: DiscMode = deck === index ? "deck" : this.carrying && isPulled ? "carry" : "sleeve";
+      const mode: DiscMode = this.carried?.index === index ? "carry" : deck === index ? "deck" : "sleeve";
       if (mode !== record.mode) {
         // glide from wherever the disc is now to its new place
         record.from = { p: record.disc.position.clone(), q: record.disc.quaternion.clone(), s: record.disc.scale.x };
@@ -822,9 +945,11 @@ export class LibraryScene {
         wantQ.identity();
       } else if (mode === "carry") {
         want.copy(this.carryAt);
-        // shrinks towards the platter's size as it nears the turntable, and snaps over it
+        // its sleeve's size in the hand, shrinking towards the platter's as it nears the turntable,
+        // and it snaps over it
         const near = clamp01(1 - Math.hypot(this.carryScreen.x - platter.sx, this.carryScreen.y - platter.sy) / Math.max(1, platter.sr * 7));
-        wantScale = spotSize + (platter.sr / DISC_R - spotSize) * near;
+        const sleeve = record.root.scale.x;
+        wantScale = sleeve + (platter.sr / DISC_R - sleeve) * near;
         if (this.overDeck) want.lerp(this.screenToWorld(platter.sx, platter.sy, CARRY_Z * 0.4, this.snap), this.down?.touch ? 0.7 : 0.55);
         const vx = THREE.MathUtils.clamp(this.carryVel.x, -3, 3);
         const vy = THREE.MathUtils.clamp(this.carryVel.y, -3, 3);

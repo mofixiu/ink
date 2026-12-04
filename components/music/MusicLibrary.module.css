@@ -165,8 +165,15 @@
     cursor: default;
 }
 
+/* With no record out, a drag that starts on the disc on the turntable picks it up (scene.ts), so a
+   finger there mustn't scroll the page instead. */
+.library[data-view="3d"] .deck[data-state="playing"] .deckArt {
+    touch-action: none;
+}
+
 .deckArt img {
     height: 100%;
+    -webkit-touch-callout: none;
     user-select: none;
     width: 100%;
 }

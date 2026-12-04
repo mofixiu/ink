@@ -1,0 +1,160 @@
+/* The 1440×900 Archive frame. THE ARCHIVE (32px, yellow) across the top with the LEM. badge.
+   Then a year at a time: its number (40px Silkscreen in Danfo yellow) with a 1px paper rule
+   running on to the edge, the 2026 row at y 124; then its cards from y 179, four across from
+   x 30: 334×221, 14 apart, the next row 20 below. Each card is the News green with a 1px paper
+   edge and 8px corners: a 117px picture (a grey placeholder for now), then its tag (9px Space
+   Grotesk: ALBUM cyan, EVENT red), the title (24px yellow Silkscreen) and a line or two (15px
+   Space Grotesk, dimmed paper), 6px apart. */
+.page {
+    --paper: #ede7d9;
+    --paper-dim: #b9b3a2;
+    --danfo: #f2c230;
+    --album: #4fd8e0;
+    --event: #b53333;
+    padding-bottom: 64px;
+}
+
+/* the page's title is yellow on this frame */
+.page h1 {
+    color: var(--ink-yellow);
+}
+
+.year {
+    padding: 26px 30px 0;
+}
+
+/* the 2026 cards end at y 641 and 2025's number starts at 674 */
+.year + .year {
+    margin-top: 7px;
+}
+
+.yearTitle {
+    align-items: center;
+    color: var(--danfo);
+    display: flex;
+    font-size: 40px;
+    font-weight: 400;
+    gap: 10px;
+    line-height: 26px;
+}
+
+.yearTitle::after {
+    background: var(--paper);
+    content: "";
+    flex: 1;
+    height: 1px;
+}
+
+.grid {
+    column-gap: 14px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    list-style: none;
+    margin-top: 29px;
+    row-gap: 20px;
+}
+
+.card {
+    background: var(--news-green);
+    border: 1px solid var(--paper);
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    min-height: 221px;
+}
+
+/* over the card's top edge, with its top corners, as in the Figma */
+.picture {
+    aspect-ratio: 334 / 117;
+    background: #d9d9d9;
+    border-radius: 8px 8px 0 0;
+    margin: -1px -1px 0;
+}
+
+.words {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 5px 14px 14px;
+}
+
+.tag {
+    color: var(--album);
+    font-family: var(--font-sans), system-ui, sans-serif;
+    font-size: 9px;
+    line-height: 12px;
+    text-transform: uppercase;
+}
+
+.card[data-kind="event"] .tag {
+    color: var(--event);
+}
+
+.title {
+    color: var(--ink-yellow);
+    font-size: 24px;
+    font-weight: 400;
+    line-height: 20px;
+    overflow-wrap: anywhere;
+}
+
+.line {
+    color: var(--paper-dim);
+    font-family: var(--font-sans), system-ui, sans-serif;
+    font-size: 15px;
+    line-height: 18px;
+}
+
+/* three across on tablets and small laptops */
+@media (max-width: 1100px) {
+    .year {
+        padding-inline: var(--gutter);
+    }
+
+    .grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+/* two on phones */
+@media (max-width: 760px) {
+    .year {
+        padding-top: 20px;
+    }
+
+    .yearTitle {
+        font-size: 30px;
+    }
+
+    .grid {
+        column-gap: 12px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        margin-top: 20px;
+        row-gap: 12px;
+    }
+
+    .card {
+        min-height: 0;
+    }
+
+    .words {
+        padding: 5px 10px 12px;
+    }
+
+    .title {
+        font-size: 18px;
+        line-height: 18px;
+    }
+
+    .line {
+        font-size: 13px;
+        line-height: 16px;
+    }
+}
+
+/* one on the narrowest */
+@media (max-width: 360px) {
+    .grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
