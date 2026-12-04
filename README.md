@@ -8,10 +8,12 @@ The website for INK (Ink Lab Inc.), LEM.'s label. It's built from page 4 of the 
 | Globe hub ("Spin the world, pick a zone") | `/world` | partner |
 | Events (locked for now) | `/events` | partner |
 | News, and a page for each article | `/news`, `/news/<slug>` | partner |
-| Archive | `/archive` | partner |
+| Archive (the Figma's placeholder cards for now) | `/archive` | Mofi |
 | Music library (records and turntable) | `/music` | Mofi |
 
 Any route that isn't built yet shows the "This zone isn't open yet" page (`app/not-found.tsx`).
+
+To open the dev server on a phone, join the same Wi-Fi and go to `http://<this computer's address>:3000` (on a Mac, `ipconfig getifaddr en0` prints the address). `allowedDevOrigins` in `next.config.ts` lets home-network addresses (`192.168.x.x`) load the dev scripts.
 
 ## Running it
 
@@ -42,8 +44,9 @@ Next.js 16 (App Router with Cache Components), TypeScript, CSS Modules, and thre
   | News | in the header | `/world` |
   | An article | under the article | `/news` |
   | Music | in the header | `/world` |
+  | Archive | in the header | `/world` |
 
-- **Background music** (`components/sound/`) plays across the site: one `<audio>` for the whole visit, in the root layout, so it keeps its place from page to page. The track is `public/audio/Juhani Junkala [Chiptune Adventures] 1. Stage 1.ogg`.
+- **Background music** (`components/sound/`) plays across the site: one `<audio>` for the whole visit, in the root layout, so it keeps its place from page to page. The track is AWA DA, in `public/audio/` twice: `awa-da.m4a` (AAC, what iPhones play natively) and `awa-da.mp3`; the browser plays the first one it can.
   - `<Headphones />` (`components/sound/Headphones.tsx`) is its one on/off switch: Home's headphones tile, on every page but Music. It shows sound waves beside the ear cups only while the music is really playing, a slash through the headphones when it's muted (or couldn't load), and the plain headphones while the browser waits for a first tap before it allows sound. It doesn't go anywhere: the Music library is reached from the World. Muting is remembered (localStorage), across pages, reloads and tabs.
   - Browsers may not allow sound until the visitor taps, clicks or presses a key; the music starts then.
   - The Music section (`app/music/layout.tsx`) holds it paused while you're in there, and hides the toggle. Leaving carries on from where it was, unless it was muted.
@@ -66,7 +69,7 @@ Next.js 16 (App Router with Cache Components), TypeScript, CSS Modules, and thre
 - **The globe** (`globe.ts`) is drawn on a 46×46 canvas, scaled up with crisp pixels. It's the Earth seen from straight ahead, lit from the upper left, with a 30° grid. The map is a list of coastlines, 5° to a cell.
 - **The landmarks** (`landmarks.ts`) are pixel art made from a few boxes and circles in the site's greys and yellows, drawn as SVG. Each one is a button that follows its spot on the globe, and fades out round the back.
 - **Spinning:** drag sideways anywhere around the globe, with a mouse or a finger. It follows the pointer, carries on with a fling, then settles with the nearest zone in front. That zone locks on and its banner comes up. Tap another landmark to turn to it, or the one in front to go there. Tab and Enter work too.
-- **WARP TO ZONE** zooms in, cuts to black like START, and goes to the zone's page. Archive shows "This zone isn't open yet" until it's built.
+- **WARP TO ZONE** zooms in, cuts to black like START, and goes to the zone's page.
 - The globe keeps its place while you're in a zone, so Back finds it where you left it.
 
 ## Events and News

@@ -20,8 +20,17 @@ import {
 // Browsers may refuse to play sound before the visitor has touched the page. Then the music waits:
 // the headphones show it isn't playing, and it starts on the first tap, click or key press.
 
-const SRC = `/audio/${encodeURIComponent("Juhani Junkala [Chiptune Adventures] 1. Stage 1.ogg")}`;
-const VOLUME = 0.4;
+// The track: AWA DA, as AAC (what iPhones play natively, and the smaller file) and as MP3 for any
+// browser without AAC. The first one this browser says it can play is the one used.
+const SOURCES = [
+  { src: "/audio/awa-da.m4a", type: 'audio/mp4; codecs="mp4a.40.2"' },
+  { src: "/audio/awa-da.mp3", type: "audio/mpeg" },
+];
+const pickSource = (a: HTMLAudioElement) => (SOURCES.find(({ type }) => a.canPlayType(type) !== "") ?? SOURCES[SOURCES.length - 1]).src;
+// AWA DA is mastered about 4 dB quieter than the chiptune it replaced (-16 LUFS against -12), so it
+// plays at 0.65 where the chiptune played at 0.4, to come out about as loud. (iPhones ignore an audio
+// element's volume and always play it at full.)
+const VOLUME = 0.65;
 // the Music section (app/music), where it never plays
 const MUSIC_SECTION = /^\/music(\/|$)/;
 // the inputs that count as the visitor touching the page (what browsers wait for)
@@ -116,7 +125,7 @@ export default function BackgroundMusic({ children }: { children: ReactNode }) {
     // first started (the section is drawn in its own step), so don't start it at all.
     if (!everHeld.current && MUSIC_SECTION.test(window.location.pathname)) return;
     if (!a.getAttribute("src")) {
-      a.src = SRC; // only fetched once it's wanted
+      a.src = pickSource(a); // only fetched once it's wanted
       setFailed(false);
     }
     a.play().catch((error: unknown) => {
