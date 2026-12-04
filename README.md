@@ -9,7 +9,7 @@ The website for INK (Ink Lab Inc.), LEM.'s label. It's built from page 4 of the 
 | Events (locked for now) | `/events` | partner |
 | News, and a page for each article | `/news`, `/news/<slug>` | partner |
 | Archive (the Figma's placeholder cards for now) | `/archive` | Mofi |
-| Music library (records and turntable) | `/music` | Mofi |
+| Music library (a 3D records corner: crates and a turntable) | `/music` | Mofi |
 
 Any route that isn't built yet shows the "This zone isn't open yet" page (`app/not-found.tsx`).
 
@@ -51,17 +51,17 @@ Next.js 16 (App Router with Cache Components), TypeScript, CSS Modules, and thre
   - `<Headphones />` (`components/sound/Headphones.tsx`) is its one on/off switch: Home's headphones tile, on every page but Music. It shows sound waves beside the ear cups only while the music is really playing, a slash through the headphones when it's muted (or couldn't load), and the plain headphones while the browser waits for a first tap before it allows sound. It doesn't go anywhere: the Music library is reached from the World. Muting is remembered (localStorage), across pages, reloads and tabs.
   - Browsers may not allow sound until the visitor taps, clicks or presses a key; the music starts then.
   - The Music section (`app/music/layout.tsx`) holds it paused while you're in there, and hides the toggle. Leaving carries on from where it was, unless it was muted.
-- Figma art lives in `public/ui/` (logo, LEM. badge, yellow button, headphones, record player).
+- Figma art lives in `public/ui/` (logo, LEM. badge, yellow button, headphones).
 
 ## Home and Music
 
 - **Home** (`components/home/TitleScreen.tsx`) is the title screen. START, or Enter/Space anywhere, makes the prompt flicker and cuts to black, then goes to `/world`. The headphones turn the background music on and off (the Music library is the Music zone in the World).
-- **Music** (`components/music/`) is LEM.'s records over the Figma layout:
-  - The page is a grid of cover buttons plus the turntable tile. `scene.ts` (three.js, loaded only on this page) draws a 3D record over each button, so the layout, keyboard and screen-reader behaviour all come from the plain page. If 3D can't run, the flat covers stay and everything still works.
-  - Pull a record out and it flies to the left of the screen, turning over to show its printed back, and its disc slides out. Drag the disc onto the turntable (or press PLAY, or tap the turntable) and the preview plays while it spins, with a level meter on the tile.
-  - "Put it back" leaves a playing record on the turntable. To take it off, drag its disc off the turntable (with a record out or not) or press EJECT. Lifting the disc pauses the song: put it back down on the turntable and it plays on from there; let go anywhere else and it goes home to its sleeve.
-  - The tonearm can be dragged too. Where the needle sits on the record is where you are in the preview: the arm swings over by itself when a record starts, creeps in towards the label as it plays, and goes back to its rest when it stops. Lifting the arm pauses the song; put the needle down nearer the label to skip ahead, or nearer the edge to go back; put the arm back on its rest to stop. The arm is drawn on the record player's own 64×48 pixel grid at whatever angle it's at (`tonearm.ts`), so it stays as crisp as the art; `record-player.png` has no arm of its own.
-  - Keyboard: Tab to a cover, Enter to pull it out, ← → to step through, Esc to put it back.
+- **Music** (`components/music/`) is LEM.'s records in a 3D records corner, laid out like the one in Mofi's 3D room (shelf.mofiyinebo.com), in INK's look:
+  - `scene.ts` (three.js, loaded only on this page) draws the corner: two crates on the floor, the four singles in one and Act: 1 in the other, in front of a sideboard with a turntable on it. Hover flips through a crate (on a phone, tap a record); click one to pull it out. It comes to the left of the window, turning over on the way, with INK's card for it on the right, and its disc slides out of the sleeve. On a window taller than it's wide (a phone held upright), the camera comes up to the turntable and the record sits beside it at the top, with the card under them.
+  - Drag the record, or just its disc, onto the turntable (or press PLAY, or tap the turntable) and the camera moves over: the disc spins on the platter, the sleeve stands on the sideboard, and the preview plays, with "Now playing" and a level meter over the turntable. Tap the turntable to pause it.
+  - "Put it back" stops it and sends the record home to its crate. Lifting the disc off the turntable pauses the song: put it back down on the turntable and it plays on; let go anywhere else and it goes back in its sleeve.
+  - The arm can be dragged too. Where the needle sits on the record is where you are in the preview: the arm swings over by itself when a record starts, creeps in towards the label as it plays, and goes back to its rest when it stops. Lifting the arm pauses the song; put the needle down nearer the label to skip ahead, or nearer the edge to go back; put the arm back on its rest to stop.
+  - Under the 3D there's a plain button for each record, for the keyboard and screen readers: Tab to one (it shows itself in its crate), Enter to pull it out, ← → to step through, Esc to put it back. If 3D can't run, those buttons are the page, as flat covers, and everything still works.
 
 ## World
 
