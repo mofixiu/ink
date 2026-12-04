@@ -58,7 +58,7 @@ Next.js 16 (App Router with Cache Components), TypeScript, CSS Modules, and thre
 - **Music** (`components/music/`) is LEM.'s records over the Figma layout:
   - The page is a grid of cover buttons plus the turntable tile. `scene.ts` (three.js, loaded only on this page) draws a 3D record over each button, so the layout, keyboard and screen-reader behaviour all come from the plain page. If 3D can't run, the flat covers stay and everything still works.
   - Pull a record out and it flies to the left of the screen, turning over to show its printed back, and its disc slides out. Drag the disc onto the turntable (or press PLAY, or tap the turntable) and the preview plays while it spins, with a level meter on the tile.
-  - "Put it back" leaves a playing record on the turntable. EJECT takes it off.
+  - "Put it back" leaves a playing record on the turntable. To take it off, drag its disc off the turntable (with a record out or not) or press EJECT. Lifting the disc pauses the song: put it back down on the turntable and it plays on from there; let go anywhere else and it goes home to its sleeve.
   - Keyboard: Tab to a cover, Enter to pull it out, ← → to step through, Esc to put it back.
 
 ## World

@@ -11,7 +11,7 @@ import styles from "./MusicLibrary.module.css";
 
 // The Music library: LEM.'s records laid out as on the Figma, each one a 3D record you can pull
 // out, with the turntable in the corner. Drag a record's disc onto the turntable (or press PLAY)
-// and a 30-second preview plays while it spins.
+// and a 30-second preview plays while it spins; drag it off again (or press EJECT) to take it off.
 //
 // The grid of cover buttons is the real page: it works with a keyboard and a screen reader, and
 // it's what shows if the browser can't draw 3D. The 3D records (scene.ts) sit over the buttons.
@@ -32,7 +32,7 @@ export default function MusicLibrary({ releases }: { releases: Release[] }) {
   const [deck, setDeck] = useState<number | null>(null);
   const [track, setTrack] = useState(0);
   const [view, setView] = useState<View>("flat");
-  const [carry, setCarry] = useState({ carrying: false, over: false });
+  const [carry, setCarry] = useState({ carrying: false, over: false, fromDeck: false });
   const player = usePreview();
 
   const record = pulled === null ? null : releases[pulled];
@@ -80,7 +80,14 @@ export default function MusicLibrary({ releases }: { releases: Release[] }) {
   const onScenePutBack = useEffectEvent(() => putBack());
   const onSceneDrop = useEffectEvent((index: number) => playOn(index));
   const onSceneDeckTap = useEffectEvent(() => toggleDeck());
-  const onSceneCarry = useEffectEvent((carrying: boolean, over: boolean) => setCarry({ carrying, over }));
+  // The disc on the turntable picked up off it: the needle lifts. Put back down there, it plays on
+  // from where it was; let go anywhere else, it's taken off.
+  const onSceneLift = useEffectEvent(() => player.pause());
+  const onSceneLand = useEffectEvent((onDeck: boolean) => {
+    if (!onDeck) eject();
+    else if (player.src) player.play(player.src);
+  });
+  const onSceneCarry = useEffectEvent((carrying: boolean, over: boolean, fromDeck: boolean) => setCarry({ carrying, over, fromDeck }));
   const onSceneReady = useEffectEvent(() => setView("3d"));
   const onSceneLost = useEffectEvent(() => setView("flat"));
   const sceneState = useEffectEvent((): SceneState => ({ pulled, deck, spinning }));
@@ -103,6 +110,8 @@ export default function MusicLibrary({ releases }: { releases: Release[] }) {
             pull: onScenePull,
             putBack: onScenePutBack,
             drop: onSceneDrop,
+            lift: onSceneLift,
+            land: onSceneLand,
             deckTap: onSceneDeckTap,
             carry: onSceneCarry,
             ready: onSceneReady,
@@ -121,7 +130,7 @@ export default function MusicLibrary({ releases }: { releases: Release[] }) {
       sceneRef.current = null;
       setView("flat");
       // leaving mid-drag mustn't leave the card faded and untappable when you come back
-      setCarry({ carrying: false, over: false });
+      setCarry({ carrying: false, over: false, fromDeck: false });
     };
   }, [releases]);
 
@@ -171,10 +180,14 @@ export default function MusicLibrary({ releases }: { releases: Release[] }) {
   }
 
   // ---------- what the turntable says ----------
+  // its disc lifted off it and carried away: letting go there takes it off
+  const liftedAway = carry.carrying && carry.fromDeck && !carry.over;
   const deckState = carry.carrying
     ? carry.over
       ? "over"
-      : "ready"
+      : liftedAway
+        ? "playing"
+        : "ready"
     : pulled !== null && deck !== pulled
       ? "ready"
       : deck !== null
@@ -183,8 +196,10 @@ export default function MusicLibrary({ releases }: { releases: Release[] }) {
   const deckLabel =
     deckState === "over"
       ? "Let go to play"
-      : deckState === "ready"
-        ? "Drop it here"
+      : liftedAway
+        ? "Let go to stop"
+        : deckState === "ready"
+          ? "Drop it here"
         : deck !== null
           ? player.failed
             ? "Won't play"
